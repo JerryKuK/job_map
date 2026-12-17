@@ -1,18 +1,33 @@
 import type { JobWithDistance } from '../../domain/job-search'
-import { EMPLOYMENT_TYPE_LABELS, formatDistance, formatSalaryRange } from './format'
+import {
+  EMPLOYMENT_TYPE_BADGE_STYLES as BADGE_STYLES,
+  EMPLOYMENT_TYPE_LABELS,
+  formatDistance,
+  formatSalaryRange,
+} from './format'
 
-const BADGE_STYLES = {
-  fullTime: 'bg-blue-100 text-blue-800',
-  partTime: 'bg-amber-100 text-amber-800',
-} as const
+interface JobListItemProps {
+  readonly item: JobWithDistance
+  /** 點這一筆時開啟詳情 */
+  readonly onOpenDetail: () => void
+}
 
-export function JobListItem({ item }: { item: JobWithDistance }) {
+export function JobListItem({ item, onOpenDetail }: JobListItemProps) {
   const { job, distanceKm } = item
   return (
-    <li className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+    <li className="relative rounded-lg border border-slate-200 bg-white p-4 shadow-sm hover:border-slate-300">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="truncate text-base font-semibold text-slate-900">{job.title}</h2>
+          <h2 className="truncate text-base font-semibold text-slate-900">
+            {/* 按鈕以 after 偽元素撐滿整張卡片，點卡片任何地方都會開啟詳情 */}
+            <button
+              type="button"
+              onClick={onOpenDetail}
+              className="text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-emerald-500"
+            >
+              {job.title}
+            </button>
+          </h2>
           <p className="truncate text-sm text-slate-600">{job.companyName}</p>
         </div>
         <span className="shrink-0 text-sm font-medium text-emerald-700">

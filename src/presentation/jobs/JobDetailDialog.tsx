@@ -1,0 +1,99 @@
+import { useEffect, useId } from 'react'
+import { JobNotFoundError } from '../../application/errors'
+import type { Job } from '../../domain/job'
+import {
+  EMPLOYMENT_TYPE_BADGE_STYLES,
+  EMPLOYMENT_TYPE_LABELS,
+  formatPostedAt,
+  formatSalaryRange,
+} from './format'
+import { useJobDetail } from './use-job-detail'
+
+/** 找不到職缺時顯示原因；其他失敗的分類訊息由工單 13 統一處理，這裡先給基本提示 */
+function ErrorMessage({ error, fallback }: { error: Error; fallback: string }) {
+  return (
+    <p role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">
+      {error instanceof JobNotFoundError ? error.message : fallback}
+    </p>
+  )
+}
+
+interface JobDetailDialogProps {
+  /** 從清單點開的職缺；詳情會再向 API 取得最新內容 */
+  readonly job: Job
+  readonly onClose: () => void
+}
+
+/** 職缺詳情（桌面版為置中的彈出視窗）；底部的操作列放刪除，之後的編輯入口也加在這裡 */
+export function JobDetailDialog({ job: initialJob, onClose }: JobDetailDialogProps) {
+  const titleId = useId()
+  const { data: job = initialJob, error: loadError } = useJobDetail(initialJob)
+
+  // 按 Esc 關閉
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [onClose])
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="flex max-h-full w-full max-w-lg flex-col rounded-xl bg-white shadow-xl"
+      >
+        <header className="flex items-start justify-between gap-3 border-b border-slate-200 p-5">
+          <div className="min-w-0">
+            <h2 id={titleId} className="text-xl font-bold text-slate-900">
+              {job.title}
+            </h2>
+            <p className="text-sm text-slate-600">{job.companyName}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            autoFocus
+            className="shrink-0 rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100"
+          >
+            關閉
+          </button>
+        </header>
+
+        <div className="space-y-4 overflow-y-auto p-5 text-sm text-slate-700">
+          {loadError && <ErrorMessage error={loadError} fallback="無法載入最新的職缺內容" />}
+          <div className="flex flex-wrap gap-2">
+            {job.employmentTypes.map((type) => (
+              <span
+                key={type}
+                className={`rounded px-2 py-0.5 text-xs font-medium ${EMPLOYMENT_TYPE_BADGE_STYLES[type]}`}
+              >
+                {EMPLOYMENT_TYPE_LABELS[type]}
+              </span>
+            ))}
+          </div>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+            <dt className="text-slate-500">薪資</dt>
+            <dd className="space-y-0.5">
+              {job.salary.monthly && <p>{formatSalaryRange('月薪', job.salary.monthly)}</p>}
+              {job.salary.hourly && <p>{formatSalaryRange('時薪', job.salary.hourly)}</p>}
+            </dd>
+            <dt className="text-slate-500">地址</dt>
+            <dd>{job.address}</dd>
+            <dt className="text-slate-500">刊登時間</dt>
+            <dd>
+              <time dateTime={job.postedAt}>{formatPostedAt(job.postedAt)}</time>
+            </dd>
+          </dl>
+          <section>
+            <h3 className="mb-1 font-semibold text-slate-900">職缺描述</h3>
+            <p className="whitespace-pre-line">{job.description}</p>
+          </section>
+        </div>
+      </div>
+    </div>
+  )
+}

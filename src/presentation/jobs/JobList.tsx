@@ -1,4 +1,7 @@
+import { useState } from 'react'
 import type { JobSearchQuery } from '../../application/job-search-query'
+import type { Job } from '../../domain/job'
+import { JobDetailDialog } from './JobDetailDialog'
 import { JobListItem } from './JobListItem'
 import { useJobSearch } from './use-job-search'
 
@@ -25,6 +28,7 @@ function EmptyState() {
 /** 依查詢條件顯示職缺清單（載入中、查無職缺、清單三種狀態） */
 export function JobList({ query }: { query: JobSearchQuery }) {
   const { data, isPending, isError } = useJobSearch(query)
+  const [detailJob, setDetailJob] = useState<Job | null>(null)
 
   if (isPending) return <LoadingState />
   // 失敗的分類與重試畫面由工單 13 處理，這裡先給最基本的提示
@@ -32,10 +36,13 @@ export function JobList({ query }: { query: JobSearchQuery }) {
   if (data.jobs.length === 0) return <EmptyState />
 
   return (
-    <ul aria-label="職缺清單" className="space-y-3">
-      {data.jobs.map((item) => (
-        <JobListItem key={item.job.id} item={item} />
-      ))}
-    </ul>
+    <>
+      <ul aria-label="職缺清單" className="space-y-3">
+        {data.jobs.map((item) => (
+          <JobListItem key={item.job.id} item={item} onOpenDetail={() => setDetailJob(item.job)} />
+        ))}
+      </ul>
+      {detailJob && <JobDetailDialog job={detailJob} onClose={() => setDetailJob(null)} />}
+    </>
   )
 }

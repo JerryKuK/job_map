@@ -45,6 +45,27 @@ export function createHandlers(store: JobStore) {
         searchJobs(store.getAll(), { center: { lat, lng }, radiusKm, employmentFilter }),
       )
     }),
+
+    // 取得單筆職缺：GET /api/jobs/:id
+    http.get<{ id: string }>('/api/jobs/:id', async ({ params }) => {
+      await delay(mockApiConfig.delayMs)
+
+      const job = store.findById(params.id)
+      if (!job) {
+        return HttpResponse.json({ message: '找不到這筆職缺' }, { status: 404 })
+      }
+      return HttpResponse.json(job)
+    }),
+
+    // 刪除職缺：DELETE /api/jobs/:id，成功回 204
+    http.delete<{ id: string }>('/api/jobs/:id', async ({ params }) => {
+      await delay(mockApiConfig.delayMs)
+
+      if (!store.remove(params.id)) {
+        return HttpResponse.json({ message: '找不到這筆職缺' }, { status: 404 })
+      }
+      return new HttpResponse(null, { status: 204 })
+    }),
   ]
 }
 
