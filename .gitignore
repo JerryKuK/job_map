@@ -1,0 +1,7 @@
+# 本機個人設定，不進版控
+.claude/settings.local.json
+
+# 環境變數（含金鑰），只提交 .env.example
+.env
+.env.local
+.env.*.local
