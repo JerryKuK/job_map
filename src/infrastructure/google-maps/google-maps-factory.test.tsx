@@ -3,7 +3,7 @@ import { act, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { DEFAULT_LOCATION } from '../../domain/coordinates'
 import { resetGoogleMapsAuthFailure } from './auth-failure'
-import { createGoogleMapView } from './google-map-view'
+import { createGoogleMapView } from './google-maps-factory'
 
 const props = {
   center: DEFAULT_LOCATION,

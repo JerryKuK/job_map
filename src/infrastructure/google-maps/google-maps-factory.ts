@@ -1,4 +1,5 @@
-// 依設定建立符合 MapView 介面的 Google 地圖元件（由組裝點呼叫）
+// 工廠：依金鑰與 Map ID 設定建立符合 MapView、LocationPicker 介面的 Google 地圖元件（由組裝點呼叫）；
+// 元件本身在 GoogleMapView.tsx
 import { createElement, type ComponentType } from 'react'
 import type { LocationPickerProps, MapViewProps } from '../../application/map-view'
 import { GoogleLocationPicker, GoogleMapView } from './GoogleMapView'

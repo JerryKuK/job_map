@@ -7,7 +7,7 @@ import { createGoogleAddressSearch } from './infrastructure/google-maps/google-a
 import {
   createGoogleLocationPicker,
   createGoogleMapView,
-} from './infrastructure/google-maps/google-map-view'
+} from './infrastructure/google-maps/google-maps-factory'
 import { createHttpClient } from './infrastructure/http-client'
 import { createApiJobRepository } from './infrastructure/job-api-repository'
 import { mockApiFailureSimulation } from './infrastructure/mock-api/config'

@@ -1,7 +1,7 @@
 import type { Job } from '../../domain/job'
 import { failureMessage } from '../errors/failure-message'
 import { JobFormDialog } from './JobFormDialog'
-import { useUpdateJob } from './use-job-detail'
+import { useUpdateJob } from './use-update-job'
 
 interface EditJobDialogProps {
   /** 要編輯的職缺；表單以它的內容帶入 */
