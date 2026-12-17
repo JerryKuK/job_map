@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { JobSearchQuery } from '../../application/job-search-query'
+import type { JobSelection } from '../../application/map-view'
 import type { Job } from '../../domain/job'
 import { LoadErrorState } from '../errors/LoadErrorState'
 import { JobDetailDialog } from './JobDetailDialog'
@@ -28,8 +29,8 @@ function EmptyState() {
 
 interface JobListProps {
   readonly query: JobSearchQuery
-  /** 與地圖共用的選取狀態（由 App 持有）：被選取的一筆會捲到可見處並標示 */
-  readonly selectedJobId?: string | null
+  /** 與地圖共用的選取狀態（由 App 持有）：被選取的一筆會捲到可見處並標示；每次選取都會重新捲動 */
+  readonly selectedJob?: JobSelection | null
   /** 點清單某一筆時呼叫（同時開啟詳情），讓地圖移到該標記 */
   readonly onSelectJob?: (jobId: string) => void
   /** 在詳情中編輯存檔成功後呼叫；回傳該職缺是否仍在目前清單中，不在時關閉詳情讓提示露出 */
@@ -41,7 +42,7 @@ interface JobListProps {
 /** 依查詢條件顯示職缺清單（載入中、讀取失敗、查無職缺、清單四種狀態） */
 export function JobList({
   query,
-  selectedJobId = null,
+  selectedJob = null,
   onSelectJob,
   onJobUpdated,
   onJobDeleted,
@@ -62,7 +63,7 @@ export function JobList({
           <JobListItem
             key={item.job.id}
             item={item}
-            selected={item.job.id === selectedJobId}
+            selection={item.job.id === selectedJob?.jobId ? selectedJob : null}
             onOpenDetail={() => {
               setDetailJob(item.job)
               onSelectJob?.(item.job.id)

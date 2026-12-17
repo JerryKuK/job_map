@@ -48,7 +48,6 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
   // 地圖與清單共用的選取狀態：點標記時清單捲到該筆並標示，點清單時地圖移到該標記。
   // 每次選取都換成新物件，再點同一筆時地圖也會移回去
   const [selection, setSelection] = useState<JobSelection | null>(null)
-  const selectedJobId = selection?.jobId ?? null
   const selectJob = (jobId: string) => setSelection({ jobId })
   // 手機版底部面板是否展開（桌面版忽略）；預設收合，讓手機版以地圖為主
   const [isListExpanded, setIsListExpanded] = useState(false)
@@ -61,13 +60,15 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
   const hiddenReasonOf = useSavedJobHiddenReason()
   const tabsId = useId()
 
-  // 新增或編輯成功（清單已重新查詢）：出現在目前清單就選取它，讓清單捲到該筆、地圖移到標記；
+  // 新增或編輯成功（清單已重新查詢）：出現在目前清單就選取它，讓清單捲到該筆、地圖移到標記，
+  // 手機版面板若收合也一併展開（與點標記一致）；
   // 不在清單中則維持搜尋中心、搜尋範圍與分頁，改以提示告知原因。回傳是否出現在目前清單
   async function handleJobSaved(job: Job, action: SaveAction): Promise<boolean> {
     const reason = await hiddenReasonOf(job, query)
     if (reason === null) {
       setSavedJob(null)
       selectJob(job.id)
+      setIsListExpanded(true)
       return true
     }
     setSavedJob({ job, action, reason })
@@ -143,7 +144,7 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
           <EmploymentTabPanel idPrefix={tabsId} filter={query.employmentFilter}>
             <JobList
               query={query}
-              selectedJobId={selectedJobId}
+              selectedJob={selection}
               onSelectJob={selectJob}
               onJobUpdated={(job) => handleJobSaved(job, 'updated')}
               // 刪除的職缺若是選取中的那筆，清掉選取，不留下指向已不存在職缺的狀態

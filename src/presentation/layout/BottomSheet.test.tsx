@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeJob, northOfDefaultLocation } from '../../test/job-fixtures'
@@ -82,6 +82,64 @@ describe('手機版底部清單面板', () => {
     )
     const list = screen.getByRole('list', { name: '職缺清單' })
     const target = within(list).getByRole('heading', { name: '咖啡師' }).closest('li')
+    expect(target).toHaveAttribute('aria-current', 'true')
+    expect(scrolled).toContain(target)
+  })
+
+  it('收合時新增職缺存檔，職缺在清單中：面板展開並捲到新職缺', async () => {
+    renderApp()
+    const user = userEvent.setup()
+    await waitFor(() => expect(screen.queryByText(/載入中/)).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: '展開職缺清單' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '新增職缺' }))
+    const form = screen.getByRole('dialog', { name: '新增職缺' })
+    await user.type(within(form).getByRole('textbox', { name: '職稱' }), '店員')
+    await user.type(within(form).getByRole('textbox', { name: '公司名稱' }), '車站商店')
+    await user.click(within(form).getByRole('checkbox', { name: '打工' }))
+    await user.type(within(form).getByRole('textbox', { name: '時薪最低' }), '190')
+    await user.type(within(form).getByRole('textbox', { name: '時薪最高' }), '230')
+    await user.type(within(form).getByRole('combobox', { name: '地址' }), '台北車站')
+    await user.click(await within(form).findByRole('option', { name: /台北車站/ }))
+    await user.type(within(form).getByRole('textbox', { name: '描述' }), '負責收銀')
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+
+    const list = screen.getByRole('list', { name: '職缺清單' })
+    const target = (await within(list).findByRole('heading', { name: '店員' })).closest('li')
+    await waitFor(() => expect(target).toHaveAttribute('aria-current', 'true'))
+    expect(screen.getByRole('button', { name: '收合職缺清單' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(scrolled).toContain(target)
+  })
+
+  it('收合時編輯存檔，職缺仍在清單中：面板展開並再次捲到該筆', async () => {
+    renderApp()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: '展開職缺清單' }))
+    const list = await screen.findByRole('list', { name: '職缺清單' })
+    await user.click(within(list).getByRole('button', { name: /咖啡師/ }))
+    const detail = await screen.findByRole('dialog', { name: '咖啡師' })
+    await user.click(within(detail).getByRole('button', { name: '編輯' }))
+    // 編輯期間面板被收合（例如先在地圖下方收起面板再存檔）
+    await user.click(screen.getByRole('button', { name: '收合職缺清單' }))
+    scrolled = []
+
+    const form = screen.getByRole('dialog', { name: '編輯職缺' })
+    const title = within(form).getByRole('textbox', { name: '職稱' })
+    await user.clear(title)
+    await user.type(title, '資深咖啡師')
+    await user.click(within(form).getByRole('button', { name: '儲存' }))
+
+    await screen.findByRole('dialog', { name: '資深咖啡師' })
+    const target = (await within(list).findByRole('heading', { name: '資深咖啡師' })).closest('li')
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '收合職缺清單' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      ),
+    )
     expect(target).toHaveAttribute('aria-current', 'true')
     expect(scrolled).toContain(target)
   })

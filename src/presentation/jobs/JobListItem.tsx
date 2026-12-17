@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import type { JobSelection } from '../../application/map-view'
 import type { JobWithDistance } from '../../domain/job-search'
 import { formatDistance } from './format'
 import { EmploymentTypeBadges, SalaryLines } from './JobEmploymentDetails'
@@ -7,17 +8,22 @@ interface JobListItemProps {
   readonly item: JobWithDistance
   /** 點這一筆時開啟詳情 */
   readonly onOpenDetail: () => void
-  /** 與地圖共用的選取狀態：被選取時捲到可見處並以外框標示（例如點了地圖標記） */
-  readonly selected?: boolean
+  /**
+   * 選取了這一筆的那次選取動作（未選取為 null）：被選取時以外框標示，
+   * 並在每次新的選取時捲到可見處（例如點了地圖標記、存檔後再次選取同一筆）
+   */
+  readonly selection?: JobSelection | null
 }
 
-export function JobListItem({ item, onOpenDetail, selected = false }: JobListItemProps) {
+export function JobListItem({ item, onOpenDetail, selection = null }: JobListItemProps) {
   const { job, distanceKm } = item
   const ref = useRef<HTMLLIElement>(null)
 
+  const selected = selection !== null
+
   useEffect(() => {
-    if (selected) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-  }, [selected])
+    if (selection) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [selection])
 
   return (
     <li
