@@ -8,6 +8,7 @@ import { useFocusTrap } from '../shared/use-focus-trap'
 import {
   EMPTY_JOB_FORM_VALUES,
   jobFormValuesFrom,
+  SALARY_FIELDS,
   validateJobForm,
   type JobFormErrors,
   type JobFormField,
@@ -120,10 +121,7 @@ export function JobFormDialog({
   function salaryRange(kind: SalaryKind): ReactNode {
     const label = SALARY_KIND_LABELS[kind]
     const unit = SALARY_UNITS[kind]
-    const fields =
-      kind === 'monthly'
-        ? (['monthlyMin', 'monthlyMax'] as const)
-        : (['hourlyMin', 'hourlyMax'] as const)
+    const fields = [SALARY_FIELDS[kind].min, SALARY_FIELDS[kind].max]
     return (
       <fieldset className="rounded-lg border border-slate-200 p-3">
         <legend className="px-1 text-sm font-medium">

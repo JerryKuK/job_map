@@ -146,6 +146,18 @@ describe('經由模擬 API 新增職缺', () => {
     expect(reloadedStore.findById(created.id)).toEqual(created)
   })
 
+  it.each([
+    ['職稱', 'title'],
+    ['公司名稱', 'companyName'],
+    ['地址', 'address'],
+    ['描述', 'description'],
+  ] as const)('%s只有空白時，模擬 API 拒絕新增', async (_label, field) => {
+    await expect(repository.create({ ...draft, [field]: '   ' })).rejects.toMatchObject({
+      cause: { response: { status: 400 } },
+    })
+    expect(jobStore.getAll()).toEqual([])
+  })
+
   it('僱用類型與薪資不符規則時，模擬 API 拒絕新增', async () => {
     await expect(
       repository.create({ ...draft, employmentTypes: ['fullTime'] }),

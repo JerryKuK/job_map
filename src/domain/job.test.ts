@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   employmentCombinationOf,
+  jobDraftViolations,
+  type JobDraft,
   SALARY_KIND_OF,
   salaryRangeViolation,
   salaryRuleViolations,
@@ -70,5 +72,43 @@ describe('僱用類型與薪資種類的對應', () => {
   it('正職以月薪計酬，打工以時薪計酬', () => {
     expect(SALARY_KIND_OF.fullTime).toBe('monthly')
     expect(SALARY_KIND_OF.partTime).toBe('hourly')
+  })
+})
+
+describe('職缺內容的規則', () => {
+  const valid: JobDraft = {
+    title: '咖啡師',
+    companyName: '好咖啡有限公司',
+    employmentTypes: ['partTime'],
+    salary: { hourly: { min: 190, max: 220 } },
+    address: '台北市中正區北平西路 3 號',
+    location: { lat: 25.0478, lng: 121.517 },
+    description: '負責沖煮咖啡',
+  }
+
+  it('全部符合時沒有違規', () => {
+    expect(jobDraftViolations(valid)).toEqual([])
+  })
+
+  it('文字欄位去掉頭尾空白後是空的，視為未填', () => {
+    expect(jobDraftViolations({ ...valid, title: '  ', description: '' })).toEqual([
+      { field: 'title', rule: 'required' },
+      { field: 'description', rule: 'required' },
+    ])
+  })
+
+  it('文字欄位剛好等於字數上限可以，超過一個字就違規', () => {
+    expect(jobDraftViolations({ ...valid, companyName: '字'.repeat(100) })).toEqual([])
+    expect(jobDraftViolations({ ...valid, address: '字'.repeat(201) })).toEqual([
+      { field: 'address', rule: 'tooLong' },
+    ])
+  })
+
+  it('僱用類型與薪資的違規一併列出', () => {
+    expect(jobDraftViolations({ ...valid, title: '', employmentTypes: ['fullTime'] })).toEqual([
+      { field: 'title', rule: 'required' },
+      { field: 'salary', rule: 'monthlyRequired' },
+      { field: 'salary', rule: 'hourlyNotAllowed' },
+    ])
   })
 })
