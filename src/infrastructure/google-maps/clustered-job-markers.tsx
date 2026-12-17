@@ -1,15 +1,20 @@
 // 三色職缺標記與聚合（@googlemaps/markerclusterer，聚合以帶數字的深灰圓圈呈現）
-import { MarkerClusterer, type Marker, type Renderer } from '@googlemaps/markerclusterer'
+import {
+  MarkerClusterer,
+  type Marker,
+  type onClusterClickHandler,
+  type Renderer,
+} from '@googlemaps/markerclusterer'
 import { AdvancedMarker, Pin, useMap } from '@vis.gl/react-google-maps'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { JobMarker } from '../../application/map-view'
 
 /**
  * 聚合圓圈：深灰底、白色數字。預設的藍／紅配色容易和正職藍、打工橘的標記混淆，所以改成中性色。
- * 數字越大圓圈越大。
+ * 數字越大圓圈越大。點聚合時拉近到剛好容納其中的標記。
  */
 const clusterRenderer: Renderer = {
-  render: ({ count, position }) => {
+  render: ({ count, position, bounds }, _stats, map) => {
     const size = Math.min(56, 32 + Math.log10(count) * 14)
     const element = document.createElement('div')
     element.textContent = String(count)
@@ -28,13 +33,22 @@ const clusterRenderer: Renderer = {
       // 以圓心對準座標（AdvancedMarker 預設以底部中央對準）
       transform: 'translateY(50%)',
     })
-    return new google.maps.marker.AdvancedMarkerElement({
+    const marker = new google.maps.marker.AdvancedMarkerElement({
       position,
       content: element,
       zIndex: 1000 + count,
     })
+    // 以 DOM 事件 gmp-click 監聽（Google 建議的寫法）；聚合套件內建的點擊處理改用已棄用的
+    // addListener('gmp-click')，會在主控台出現棄用警告，所以關掉內建處理、改在這裡做相同的事
+    marker.addEventListener('gmp-click', () => {
+      if (bounds) map.fitBounds(bounds)
+    })
+    return marker
   },
 }
+
+/** 關掉聚合套件內建的點擊處理（它在 onClusterClick 為假值時不掛監聽），由 clusterRenderer 處理 */
+const NO_BUILT_IN_CLUSTER_CLICK = null as unknown as onClusterClickHandler
 
 interface ClusteredJobMarkersProps {
   readonly markers: readonly JobMarker[]
@@ -52,7 +66,13 @@ export function ClusteredJobMarkers({
   // 建立時先不給 map，改在 effect 中掛上、清除時拿下；若在建立時就給 map 而只在清除時移除，
   // StrictMode 的模擬卸載會把它 setMap(null) 後不再加回，聚合就永遠不會出現
   const clusterer = useMemo(
-    () => (map ? new MarkerClusterer({ renderer: clusterRenderer }) : null),
+    () =>
+      map
+        ? new MarkerClusterer({
+            renderer: clusterRenderer,
+            onClusterClick: NO_BUILT_IN_CLUSTER_CLICK,
+          })
+        : null,
     [map],
   )
 

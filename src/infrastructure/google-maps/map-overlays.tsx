@@ -6,9 +6,15 @@ import {
   Pin,
   useMap,
 } from '@vis.gl/react-google-maps'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 import type { JobMarker, JobSelection, MapFocus } from '../../application/map-view'
 import type { Coordinates } from '../../domain/coordinates'
+
+/**
+ * 地圖目前的視野是誰決定的：搜尋範圍（SearchAreaFitter）、選取或前往查看的目標，或使用者拖曳。
+ * 容器尺寸改變時，只有視野仍是搜尋範圍才重新縮放，避免把使用者正在看的標記或位置移走。
+ */
+export type CameraIntent = 'searchArea' | 'target' | 'user'
 
 /** 選取職缺時至少拉近到這個縮放等級，讓聚合拆開、看得到該標記 */
 const SELECTED_JOB_MIN_ZOOM = 17
@@ -69,19 +75,50 @@ const KM_PER_LAT_DEGREE = 111.32
  * 搜尋中心或搜尋範圍改變時，讓地圖以搜尋中心為中心並縮放到剛好容納整個搜尋範圍圓。
  * 外接矩形以搜尋中心為中心對稱，fitBounds 後地圖中心即為搜尋中心。
  * 以物件是否換新判斷搜尋中心有沒有改變：座標相同但重新指定（「回到我的位置」）也要移回來。
+ * 地圖容器尺寸改變（手機面板展開／收合、跨斷點）時，若視野仍是搜尋範圍就重新縮放。
  */
-export function SearchAreaFitter({ center, radiusKm }: { center: Coordinates; radiusKm: number }) {
+export function SearchAreaFitter({
+  center,
+  radiusKm,
+  cameraIntentRef,
+}: {
+  center: Coordinates
+  radiusKm: number
+  cameraIntentRef: RefObject<CameraIntent>
+}) {
   const map = useMap()
   useEffect(() => {
     if (!map) return
     const { lat, lng } = center
     const latDelta = radiusKm / KM_PER_LAT_DEGREE
     const lngDelta = radiusKm / (KM_PER_LAT_DEGREE * Math.cos((lat * Math.PI) / 180))
-    map.fitBounds(
-      { north: lat + latDelta, south: lat - latDelta, east: lng + lngDelta, west: lng - lngDelta },
-      0,
-    )
-  }, [map, center, radiusKm])
+    const bounds = {
+      north: lat + latDelta,
+      south: lat - latDelta,
+      east: lng + lngDelta,
+      west: lng - lngDelta,
+    }
+    cameraIntentRef.current = 'searchArea'
+    map.fitBounds(bounds, 0)
+
+    const container = map.getDiv()
+    let size = `${container.clientWidth}x${container.clientHeight}`
+    let frame = 0
+    const observer = new ResizeObserver(() => {
+      const nextSize = `${container.clientWidth}x${container.clientHeight}`
+      if (nextSize === size) return
+      size = nextSize
+      if (cameraIntentRef.current !== 'searchArea') return
+      // 等這一輪版面變動結束再縮放，連續變動（例如拖動視窗）只縮放一次
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => map.fitBounds(bounds, 0))
+    })
+    observer.observe(container)
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+    }
+  }, [map, center, radiusKm, cameraIntentRef])
   return null
 }
 
@@ -92,9 +129,11 @@ export function SearchAreaFitter({ center, radiusKm }: { center: Coordinates; ra
 export function SelectedJobFollower({
   markers,
   selectedJob,
+  cameraIntentRef,
 }: {
   markers: readonly JobMarker[]
   selectedJob: JobSelection | null
+  cameraIntentRef: RefObject<CameraIntent>
 }) {
   const map = useMap()
   const target = markers.find((marker) => marker.id === selectedJob?.jobId)?.location
@@ -103,9 +142,10 @@ export function SelectedJobFollower({
   useEffect(() => {
     if (!map || !selectedJob || !target || followed.current === selectedJob) return
     followed.current = selectedJob
+    cameraIntentRef.current = 'target'
     map.panTo(target)
     if ((map.getZoom() ?? 0) < SELECTED_JOB_MIN_ZOOM) map.setZoom(SELECTED_JOB_MIN_ZOOM)
-  }, [map, selectedJob, target])
+  }, [map, selectedJob, target, cameraIntentRef])
   return null
 }
 
@@ -119,13 +159,20 @@ export function FocusMarker({ focus }: { focus: MapFocus }) {
 }
 
 /** 「前往查看」時把地圖移到該位置並拉近；以物件是否換新判斷，不改變搜尋中心與搜尋範圍圓 */
-export function FocusFollower({ focus }: { focus: MapFocus | null }) {
+export function FocusFollower({
+  focus,
+  cameraIntentRef,
+}: {
+  focus: MapFocus | null
+  cameraIntentRef: RefObject<CameraIntent>
+}) {
   const map = useMap()
   useEffect(() => {
     if (!map || !focus) return
+    cameraIntentRef.current = 'target'
     map.panTo(focus.location)
     if ((map.getZoom() ?? 0) < SELECTED_JOB_MIN_ZOOM - 2) map.setZoom(SELECTED_JOB_MIN_ZOOM - 2)
-  }, [map, focus])
+  }, [map, focus, cameraIntentRef])
   return null
 }
 

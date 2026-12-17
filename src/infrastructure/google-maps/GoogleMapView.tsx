@@ -1,6 +1,6 @@
 // MapView 介面的 Google Maps 實作（@vis.gl/react-google-maps）；只在瀏覽器以 Playwright MCP 驗證
 import { APIProvider, ControlPosition, Map } from '@vis.gl/react-google-maps'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import type { LocationPickerProps, MapViewProps } from '../../application/map-view'
 import { useGoogleMapsAuthFailed } from './auth-failure'
 import {
@@ -11,6 +11,7 @@ import {
   SearchAreaFitter,
   SearchRadiusCircle,
   SelectedJobFollower,
+  type CameraIntent,
 } from './map-overlays'
 import { ClusteredJobMarkers } from './clustered-job-markers'
 
@@ -119,6 +120,7 @@ function GoogleMapContent({
   onUserMoveEnd,
   focus,
 }: MapViewProps & { mapId: string }) {
+  const cameraIntentRef = useRef<CameraIntent>('searchArea')
   return (
     <Map
       mapId={mapId}
@@ -135,6 +137,7 @@ function GoogleMapContent({
       className="h-full w-full"
       // dragend 只在使用者拖曳時觸發，fitBounds、panTo 等程式移動不會觸發
       onDragend={(event) => {
+        cameraIntentRef.current = 'user'
         const mapCenter = event.map.getCenter()
         if (mapCenter) onUserMoveEnd(mapCenter.toJSON())
       }}
@@ -146,10 +149,14 @@ function GoogleMapContent({
         selectedJobId={selectedJob?.jobId ?? null}
         onSelectJob={onSelectJob}
       />
-      <SearchAreaFitter center={center} radiusKm={radiusKm} />
-      <SelectedJobFollower markers={markers} selectedJob={selectedJob} />
+      <SearchAreaFitter center={center} radiusKm={radiusKm} cameraIntentRef={cameraIntentRef} />
+      <SelectedJobFollower
+        markers={markers}
+        selectedJob={selectedJob}
+        cameraIntentRef={cameraIntentRef}
+      />
       {focus && <FocusMarker focus={focus} />}
-      <FocusFollower focus={focus ?? null} />
+      <FocusFollower focus={focus ?? null} cameraIntentRef={cameraIntentRef} />
     </Map>
   )
 }
