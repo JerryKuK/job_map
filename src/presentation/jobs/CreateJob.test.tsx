@@ -1,3 +1,4 @@
+import { listedTitles, fakeMap, savedJobNotice } from '../../test/screen'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
@@ -8,13 +9,6 @@ import { expectFocusTrappedIn } from '../../test/focus'
 import { makeJob, northOfDefaultLocation } from '../../test/job-fixtures'
 import { givenMockJobs, givenSearchApiUsesRadius, givenWriteFailure } from '../../test/mock-api'
 import { renderApp } from '../../test/render-app'
-
-async function listedTitles() {
-  const list = await screen.findByRole('list', { name: '職缺清單' })
-  return within(list)
-    .queryAllByRole('listitem')
-    .map((item) => within(item).getByRole('heading').textContent)
-}
 
 async function openCreateForm(user: UserEvent) {
   // 等第一次查詢完成，避免與新增後的重新查詢交錯
@@ -76,7 +70,7 @@ describe('新增職缺', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(await listedTitles()).toEqual(['咖啡師', '既有職缺'])
-    const map = screen.getByRole('region', { name: '假地圖' })
+    const map = fakeMap()
     expect(within(map).getByRole('button', { name: '標記 咖啡師（打工）' })).toBeInTheDocument()
   })
 
@@ -118,7 +112,7 @@ describe('新增職缺', () => {
     await user.click(within(form).getByRole('button', { name: '新增' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
-    const map = screen.getByRole('region', { name: '假地圖' })
+    const map = fakeMap()
     expect(within(map).getByRole('button', { name: '標記 咖啡師（兩者皆是）' })).toBeInTheDocument()
   })
 
@@ -325,9 +319,8 @@ describe('新增後不在搜尋範圍內', () => {
     await dragFakePinTo(user, northOfDefaultLocation(8))
     await user.click(within(form).getByRole('button', { name: '新增' }))
 
-    const message = await screen.findByText('已新增，但不在目前搜尋範圍內')
-    const notice = message.closest<HTMLElement>('[role="status"]')!
-    const map = screen.getByRole('region', { name: '假地圖' })
+    const notice = await savedJobNotice('已新增，但不在目前搜尋範圍內')
+    const map = fakeMap()
     expect(map).toHaveTextContent('搜尋範圍圓 圓心 25.0478,121.5170 半徑 5 公里')
     expect(await listedTitles()).toEqual(['既有職缺'])
 
@@ -349,7 +342,7 @@ describe('新增後不在搜尋範圍內', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
     expect(screen.queryByText('已新增，但不在目前搜尋範圍內')).not.toBeInTheDocument()
-    expect(screen.getByRole('region', { name: '假地圖' })).toHaveTextContent('地圖移到 咖啡師')
+    expect(fakeMap()).toHaveTextContent('地圖移到 咖啡師')
   })
 })
 
@@ -367,7 +360,7 @@ describe('存檔後依 API 的查詢結果判斷是否提示', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
     expect(await listedTitles()).toEqual(['咖啡師'])
-    expect(screen.getByRole('region', { name: '假地圖' })).toHaveTextContent('地圖移到 咖啡師')
+    expect(fakeMap()).toHaveTextContent('地圖移到 咖啡師')
     expect(screen.queryByText(/已新增，但/)).not.toBeInTheDocument()
   })
 
@@ -398,18 +391,16 @@ describe('新增後不符合目前分頁', () => {
     await fillValidPartTimeJob(user, form)
     await user.click(within(form).getByRole('button', { name: '新增' }))
 
-    const message = await screen.findByText('已新增，但不符合目前分頁')
+    const notice = await savedJobNotice('已新增，但不符合目前分頁')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(await listedTitles()).toEqual(['既有職缺'])
-
-    const notice = message.closest<HTMLElement>('[role="status"]')!
     await user.click(within(notice).getByRole('button', { name: '前往查看' }))
 
     expect(screen.getByRole('tab', { name: /全部/ })).toHaveAttribute('aria-selected', 'true')
     await waitFor(async () => expect(await listedTitles()).toEqual(['咖啡師', '既有職缺']))
     const list = screen.getByRole('list', { name: '職缺清單' })
     expect(list.querySelector('[aria-current="true"]')).toHaveTextContent('咖啡師')
-    expect(screen.getByRole('region', { name: '假地圖' })).toHaveTextContent('地圖移到 咖啡師')
+    expect(fakeMap()).toHaveTextContent('地圖移到 咖啡師')
     expect(screen.queryByText('已新增，但不符合目前分頁')).not.toBeInTheDocument()
   })
 

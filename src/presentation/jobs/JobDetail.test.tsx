@@ -1,3 +1,4 @@
+import { listedTitles } from '../../test/screen'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
@@ -161,14 +162,6 @@ describe('按 Esc', () => {
 describe('刪除職缺', () => {
   const barista = makeJob({ id: 'c', title: '咖啡師', location: northOfDefaultLocation(2) })
 
-  /** 列出清單上目前的職稱 */
-  function listedTitles() {
-    const list = screen.getByRole('list', { name: '職缺清單' })
-    return within(list)
-      .getAllByRole('listitem')
-      .map((item) => within(item).getByRole('heading').textContent)
-  }
-
   it('焦點鎖在確認框內：Tab 不會移到後面的詳情或背景', async () => {
     givenMockJobs([storeManager])
     renderApp()
@@ -191,7 +184,7 @@ describe('刪除職缺', () => {
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: '門市店長' })).toBeInTheDocument()
-    expect(listedTitles()).toEqual(['門市店長', '咖啡師'])
+    expect(await listedTitles()).toEqual(['門市店長', '咖啡師'])
   })
 
   it('確認刪除後關閉詳情，重新查詢的清單不再有這筆職缺', async () => {
@@ -204,7 +197,7 @@ describe('刪除職缺', () => {
     await user.click(within(confirm).getByRole('button', { name: '確定刪除' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(listedTitles()).toEqual(['咖啡師'])
+    expect(await listedTitles()).toEqual(['咖啡師'])
   })
 
   it('刪除的職缺已不存在時顯示錯誤訊息', async () => {
@@ -238,7 +231,7 @@ describe('刪除職缺', () => {
     await user.click(within(confirm).getByRole('button', { name: '確定刪除' }))
 
     expect(await within(detail).findByText(`刪除失敗：${message}`)).toBeInTheDocument()
-    expect(listedTitles()).toEqual(['門市店長', '咖啡師'])
+    expect(await listedTitles()).toEqual(['門市店長', '咖啡師'])
 
     givenWriteFailure('normal')
     await user.click(within(detail).getByRole('button', { name: '刪除' }))
@@ -247,6 +240,6 @@ describe('刪除職缺', () => {
     )
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(listedTitles()).toEqual(['咖啡師'])
+    expect(await listedTitles()).toEqual(['咖啡師'])
   })
 })

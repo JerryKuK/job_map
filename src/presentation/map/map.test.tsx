@@ -1,3 +1,4 @@
+import { fakeMap } from '../../test/screen'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,7 +19,7 @@ describe('地圖與標記', () => {
     ])
     renderApp()
 
-    const map = screen.getByRole('region', { name: '假地圖' })
+    const map = fakeMap()
     expect(within(map).getByText('地圖中心 25.0478,121.5170')).toBeInTheDocument()
     expect(
       within(map).getByText('搜尋範圍圓 圓心 25.0478,121.5170 半徑 5 公里'),
@@ -42,7 +43,7 @@ describe('地圖與標記', () => {
       target: { value: '12' },
     })
 
-    const map = screen.getByRole('region', { name: '假地圖' })
+    const map = fakeMap()
     expect(
       within(map).getByText('搜尋範圍圓 圓心 25.0478,121.5170 半徑 12 公里'),
     ).toBeInTheDocument()
@@ -138,7 +139,7 @@ describe('地圖與清單連動', () => {
     twoJobs()
     renderApp()
     const user = userEvent.setup()
-    const map = screen.getByRole('region', { name: '假地圖' })
+    const map = fakeMap()
     expect(within(map).getByText('地圖移到 （無）')).toBeInTheDocument()
 
     await user.click(await screen.findByRole('button', { name: '前端工程師' }))
@@ -150,7 +151,7 @@ describe('地圖與清單連動', () => {
     twoJobs()
     renderApp()
     const user = userEvent.setup()
-    const map = screen.getByRole('region', { name: '假地圖' })
+    const map = fakeMap()
 
     await user.click(await screen.findByRole('button', { name: '前端工程師' }))
     await user.click(
@@ -189,7 +190,7 @@ describe('地圖與清單連動', () => {
     expect(
       screen.getByRole('list', { name: '職缺清單' }).querySelector('[aria-current="true"]'),
     ).toBeNull()
-    expect(screen.getByRole('region', { name: '假地圖' })).toHaveTextContent('地圖移到 （無）')
+    expect(fakeMap()).toHaveTextContent('地圖移到 （無）')
   })
 
   it('從詳情刪除職缺後，該標記從地圖消失', async () => {

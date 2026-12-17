@@ -1,3 +1,4 @@
+import { listedTitles, fakeMap } from '../test/screen'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
@@ -11,17 +12,6 @@ import { dragFakeMapTo } from '../test/fake-map-actions'
 import { makeJob, northOf, northOfDefaultLocation, TAIPEI_101 } from '../test/job-fixtures'
 import { givenMockJobs } from '../test/mock-api'
 import { renderApp } from '../test/render-app'
-
-async function listedTitles(): Promise<string[]> {
-  const list = await screen.findByRole('list', { name: '職缺清單' })
-  return within(list)
-    .getAllByRole('listitem')
-    .map((item) => within(item).getByRole('heading').textContent ?? '')
-}
-
-function fakeMap() {
-  return screen.getByRole('region', { name: '假地圖' })
-}
 
 /** 我的位置在台北車站；台北 101 旁另有一筆職缺（相距約 5.2 公里，預設搜尋範圍外） */
 const jobsNearBoth = () =>

@@ -1,3 +1,4 @@
+import { listedTitles } from '../test/screen'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
@@ -5,13 +6,6 @@ import { givenStoredJobs, givenStoredSearchPreferences } from '../test/browser-s
 import { makeJob, northOfDefaultLocation } from '../test/job-fixtures'
 import { givenMockJobs, givenWriteFailure } from '../test/mock-api'
 import { renderApp } from '../test/render-app'
-
-async function listedTitles() {
-  const list = await screen.findByRole('list', { name: '職缺清單' })
-  return within(list)
-    .getAllByRole('listitem')
-    .map((item) => within(item).getByRole('heading').textContent)
-}
 
 /** 搜尋範圍 30 公里涵蓋全部初始資料（散布在台北車站 15 公里內），「全部」分頁筆數即為職缺總數 */
 function givenWholeAreaSearch() {

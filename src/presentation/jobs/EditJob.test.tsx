@@ -1,3 +1,4 @@
+import { listedTitles, fakeMap, savedJobNotice } from '../../test/screen'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -17,13 +18,6 @@ const storeManager = makeJob({
   address: '台北市大安區忠孝東路四段 1 號',
   description: '負責門市營運與排班',
 })
-
-async function listedTitles() {
-  const list = await screen.findByRole('list', { name: '職缺清單' })
-  return within(list)
-    .queryAllByRole('listitem')
-    .map((item) => within(item).getByRole('heading').textContent)
-}
 
 /** 在清單中點開指定職稱的詳情，再按「編輯」，回傳編輯表單 */
 async function openEditForm(user: UserEvent, title: string) {
@@ -94,7 +88,7 @@ describe('編輯職缺', () => {
     expect(within(detail).getByText('大安餐飲有限公司')).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: '編輯職缺' })).not.toBeInTheDocument()
     expect(await listedTitles()).toEqual(['資深店長'])
-    const map = screen.getByRole('region', { name: '假地圖' })
+    const map = fakeMap()
     expect(
       within(map).getByRole('button', { name: '標記 資深店長（兩者皆是）' }),
     ).toBeInTheDocument()
@@ -171,13 +165,11 @@ describe('編輯後不在搜尋範圍內或不符合目前分頁', () => {
     await dragFakePinTo(user, northOfDefaultLocation(8))
     await user.click(within(form).getByRole('button', { name: '儲存' }))
 
-    const message = await screen.findByText('已更新，但不在目前搜尋範圍內')
+    const notice = await savedJobNotice('已更新，但不在目前搜尋範圍內')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(await listedTitles()).toEqual(['既有職缺'])
-    const map = screen.getByRole('region', { name: '假地圖' })
+    const map = fakeMap()
     expect(map).toHaveTextContent('搜尋範圍圓 圓心 25.0478,121.5170 半徑 5 公里')
-
-    const notice = message.closest<HTMLElement>('[role="status"]')!
     await user.click(within(notice).getByRole('button', { name: '前往查看' }))
 
     expect(map).toHaveTextContent('地圖查看 門市店長 25.1197,121.5170')
@@ -192,10 +184,9 @@ describe('編輯後不在搜尋範圍內或不符合目前分頁', () => {
     const form = await openEditForm(user, '門市店長')
     await dragFakePinTo(user, northOfDefaultLocation(8))
     await user.click(within(form).getByRole('button', { name: '儲存' }))
-    const message = await screen.findByText('已更新，但不在目前搜尋範圍內')
-    const notice = message.closest<HTMLElement>('[role="status"]')!
+    const notice = await savedJobNotice('已更新，但不在目前搜尋範圍內')
     await user.click(within(notice).getByRole('button', { name: '前往查看' }))
-    const map = screen.getByRole('region', { name: '假地圖' })
+    const map = fakeMap()
     expect(map).toHaveTextContent('地圖查看 門市店長')
     return map
   }
@@ -255,18 +246,16 @@ describe('編輯後不在搜尋範圍內或不符合目前分頁', () => {
     await user.click(within(form).getByRole('checkbox', { name: '打工' }))
     await user.click(within(form).getByRole('button', { name: '儲存' }))
 
-    const message = await screen.findByText('已更新，但不符合目前分頁')
+    const notice = await savedJobNotice('已更新，但不符合目前分頁')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.queryByText(/不在目前搜尋範圍內/)).not.toBeInTheDocument()
-
-    const notice = message.closest<HTMLElement>('[role="status"]')!
     await user.click(within(notice).getByRole('button', { name: '前往查看' }))
 
     expect(screen.getByRole('tab', { name: /全部/ })).toHaveAttribute('aria-selected', 'true')
     await waitFor(async () => expect(await listedTitles()).toEqual(['門市店長', '既有職缺']))
     const list = screen.getByRole('list', { name: '職缺清單' })
     expect(list.querySelector('[aria-current="true"]')).toHaveTextContent('門市店長')
-    expect(screen.getByRole('region', { name: '假地圖' })).toHaveTextContent('地圖移到 門市店長')
+    expect(fakeMap()).toHaveTextContent('地圖移到 門市店長')
     expect(screen.queryByText('已更新，但不符合目前分頁')).not.toBeInTheDocument()
   })
 })

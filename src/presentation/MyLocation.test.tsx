@@ -1,3 +1,4 @@
+import { listedTitles, fakeMap, fakeMapSearchAreaFits } from '../test/screen'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
@@ -6,23 +7,6 @@ import { dragFakeMapTo } from '../test/fake-map-actions'
 import { makeJob, northOf, northOfDefaultLocation, TAIPEI_101 } from '../test/job-fixtures'
 import { givenMockJobs } from '../test/mock-api'
 import { renderApp } from '../test/render-app'
-
-async function listedTitles(): Promise<string[]> {
-  const list = await screen.findByRole('list', { name: '職缺清單' })
-  return within(list)
-    .getAllByRole('listitem')
-    .map((item) => within(item).getByRole('heading').textContent ?? '')
-}
-
-function fakeMap() {
-  return screen.getByRole('region', { name: '假地圖' })
-}
-
-/** 假地圖到目前為止移到搜尋範圍（以搜尋中心為中心、容納整個搜尋範圍圓）的次數 */
-function searchAreaFits() {
-  const text = within(fakeMap()).getByText(/^移到搜尋範圍 \d+ 次$/).textContent ?? ''
-  return Number(/\d+/.exec(text)?.[0])
-}
 
 const jobsNearBoth = () =>
   givenMockJobs([
@@ -93,12 +77,12 @@ describe('我的位置', () => {
     renderApp()
     const user = userEvent.setup()
     expect(await listedTitles()).toEqual(['台北車站旁的職缺'])
-    const fitsBefore = searchAreaFits()
+    const fitsBefore = fakeMapSearchAreaFits()
 
     await dragFakeMapTo(user, TAIPEI_101)
     await user.click(screen.getByRole('button', { name: '回到我的位置' }))
 
-    await waitFor(() => expect(searchAreaFits()).toBe(fitsBefore + 1))
+    await waitFor(() => expect(fakeMapSearchAreaFits()).toBe(fitsBefore + 1))
     expect(within(fakeMap()).getByText('地圖中心 25.0478,121.5170')).toBeInTheDocument()
   })
 

@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { SavedJobNoticeState } from './use-job-browsing'
 
 interface SavedJobNoticeProps {
@@ -10,12 +11,16 @@ interface SavedJobNoticeProps {
  * 搜尋中心、搜尋範圍與分頁都維持不變，由使用者按「前往查看」決定是否查看。
  */
 export function SavedJobNotice({ notice }: SavedJobNoticeProps) {
+  const messageId = useId()
   return (
     <div
       role="status"
+      aria-labelledby={messageId}
       className="flex w-full items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm text-white shadow-lg"
     >
-      <p className="mr-auto">{notice.message}</p>
+      <p id={messageId} className="mr-auto">
+        {notice.message}
+      </p>
       <button
         type="button"
         onClick={notice.view}
