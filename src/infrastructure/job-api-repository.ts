@@ -4,6 +4,7 @@ import type * as z from 'zod'
 import { JobNotFoundError, MalformedResponseError, RequestFailedError } from '../application/errors'
 import type { JobRepository } from '../application/job-repository'
 import { jobSchema, jobSearchResponseSchema } from './job-api-schema'
+import { toJobSearchParams } from './job-search-params'
 
 function parseResponse<T>(schema: z.ZodType<T>, data: unknown): T {
   const parsed = schema.safeParse(data)
@@ -35,12 +36,7 @@ export function createApiJobRepository(http: AxiosInstance): JobRepository {
     async search(query, options) {
       const response = await http
         .get<unknown>('/jobs', {
-          params: {
-            lat: query.center.lat,
-            lng: query.center.lng,
-            radiusKm: query.radiusKm,
-            employmentFilter: query.employmentFilter,
-          },
+          params: toJobSearchParams(query),
           signal: options?.signal,
         })
         .catch(rethrowAsRequestError)

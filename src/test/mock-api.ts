@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw/http'
 import type { ReadFailureMode, WriteFailureMode } from '../application/failure-simulation'
 import type { Job } from '../domain/job'
 import { searchJobs, type EmploymentFilter } from '../domain/job-search'
+import { parseJobSearchParams } from '../infrastructure/job-search-params'
 import { updateMockApiSettings } from '../infrastructure/mock-api/config'
 import { jobStore } from '../infrastructure/mock-api/handlers'
 import { server } from '../infrastructure/mock-api/node'
@@ -34,12 +35,9 @@ export function givenWriteFailure(mode: WriteFailureMode) {
 export function givenSearchApiUsesRadius(radiusKm: number) {
   server.use(
     http.get('/api/jobs', ({ request }) => {
-      const params = new URL(request.url).searchParams
-      const center = { lat: Number(params.get('lat')), lng: Number(params.get('lng')) }
-      const employmentFilter = params.get('employmentFilter') as EmploymentFilter
-      return HttpResponse.json(
-        searchJobs(jobStore.getAll(), { center, radiusKm, employmentFilter }),
-      )
+      const query = parseJobSearchParams(new URL(request.url).searchParams)
+      if (!query) return undefined
+      return HttpResponse.json(searchJobs(jobStore.getAll(), { ...query, radiusKm }))
     }),
   )
 }
