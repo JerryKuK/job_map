@@ -88,14 +88,20 @@ export function useUpdateJob() {
   })
 }
 
-/** 刪除職缺；成功、或職缺早已不存在時，重新查詢清單 */
-export function useDeleteJob() {
+/**
+ * 刪除職缺；成功、或職缺早已不存在時，重新查詢清單。成功時在重新查詢完後呼叫 onDeleted；
+ * onDeleted 掛在 mutation 本身：刪除途中呼叫端卸載（例如詳情被關掉）也照樣會呼叫。
+ */
+export function useDeleteJob(onDeleted?: (jobId: string) => void) {
   const repository = useJobRepository()
   const queryClient = useQueryClient()
   const refetchLists = () => refetch(queryClient, [jobKeys.lists()])
   return useMutation({
     mutationFn: (id: string) => repository.delete(id),
-    onSuccess: refetchLists,
+    onSuccess: async (_, id) => {
+      await refetchLists()
+      onDeleted?.(id)
+    },
     onError: (error) => (error instanceof JobNotFoundError ? refetchLists() : undefined),
   })
 }

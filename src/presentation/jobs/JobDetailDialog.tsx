@@ -76,7 +76,7 @@ export function JobDetailDialog({
 }: JobDetailDialogProps) {
   const titleId = useId()
   const { data: job = initialJob, error: loadError, refetch, isFetching } = useJobDetail(initialJob)
-  const deleteJob = useDeleteJob()
+  const deleteJob = useDeleteJob(onDeleted)
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
 
@@ -86,13 +86,9 @@ export function JobDetailDialog({
 
   function handleConfirmDelete() {
     setIsConfirmingDelete(false)
-    // 清單重新查詢完成後才關閉詳情，被刪除的職缺會同時從清單消失
-    deleteJob.mutate(job.id, {
-      onSuccess: () => {
-        onDeleted?.(job.id)
-        onClose()
-      },
-    })
+    // 清單重新查詢完成後才關閉詳情，被刪除的職缺會同時從清單消失；
+    // onDeleted 由 useDeleteJob 呼叫，刪除途中詳情先被關掉也照樣會呼叫
+    deleteJob.mutate(job.id, { onSuccess: onClose })
   }
 
   function handleUpdated(updated: Job) {

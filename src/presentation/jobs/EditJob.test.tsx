@@ -196,6 +196,80 @@ describe('編輯後不在搜尋範圍內或不符合目前分頁', () => {
     return map
   }
 
+  /** 把「門市店長」編輯到搜尋範圍外，回傳存檔後提示 */
+  async function moveStoreManagerOutOfSearchArea(user: UserEvent) {
+    givenMockJobs([storeManager, nearby])
+    renderApp()
+    const form = await openEditForm(user, '門市店長')
+    await dragFakePinTo(user, northOfDefaultLocation(8))
+    await user.click(within(form).getByRole('button', { name: '儲存' }))
+    return savedJobNotice('已更新，但不在目前搜尋範圍內')
+  }
+
+  /** 搜尋範圍放大到 10 公里，讓「門市店長」回到清單，點開詳情後刪除並確認 */
+  async function deleteStoreManagerFromList(user: UserEvent) {
+    fireEvent.change(screen.getByRole('slider', { name: '搜尋範圍' }), { target: { value: '10' } })
+    await waitFor(async () => expect(await listedTitles()).toContain('門市店長'))
+    const list = screen.getByRole('list', { name: '職缺清單' })
+    await user.click(within(list).getByRole('button', { name: /門市店長/ }))
+    const detail = await screen.findByRole('dialog', { name: '門市店長' })
+    await user.click(within(detail).getByRole('button', { name: '刪除' }))
+    const confirm = screen.getByRole('alertdialog', { name: '確定要刪除這筆職缺？' })
+    await user.click(within(confirm).getByRole('button', { name: '確定刪除' }))
+  }
+
+  it('刪除進行中就關掉詳情，刪除完成後選取與「前往查看」標示的位置仍會清掉', async () => {
+    const user = userEvent.setup()
+    const map = await viewJobMovedOutOfSearchArea(user)
+    setMockApiDelay(200)
+
+    await deleteStoreManagerFromList(user)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(map).toHaveTextContent('地圖移到 門市店長')
+
+    await waitFor(() => expect(map).not.toHaveTextContent('地圖查看'), { timeout: 3000 })
+    expect(map).toHaveTextContent('地圖移到 （無）')
+  })
+
+  it('還沒按「前往查看」就換了搜尋中心，存檔後提示收掉', async () => {
+    const user = userEvent.setup()
+    await moveStoreManagerOutOfSearchArea(user)
+
+    await dragFakeMapTo(user, northOfDefaultLocation(1))
+    await user.click(screen.getByRole('button', { name: '搜尋此區域' }))
+
+    await waitFor(() =>
+      expect(screen.queryByText('已更新，但不在目前搜尋範圍內')).not.toBeInTheDocument(),
+    )
+  })
+
+  it('還沒按「前往查看」就刪除了該職缺，存檔後提示收掉', async () => {
+    const user = userEvent.setup()
+    await moveStoreManagerOutOfSearchArea(user)
+
+    await deleteStoreManagerFromList(user)
+
+    await waitFor(() =>
+      expect(screen.queryByText('已更新，但不在目前搜尋範圍內')).not.toBeInTheDocument(),
+    )
+  })
+
+  it('還沒按「前往查看」就重設資料，存檔後提示收掉', async () => {
+    const user = userEvent.setup()
+    await moveStoreManagerOutOfSearchArea(user)
+
+    await user.click(screen.getByRole('button', { name: '開啟測試面板' }))
+    const panel = screen.getByRole('dialog', { name: '測試面板' })
+    await user.click(within(panel).getByRole('button', { name: '重設資料' }))
+    const confirm = screen.getByRole('alertdialog', { name: '確定要重設資料？' })
+    await user.click(within(confirm).getByRole('button', { name: '確定重設' }))
+
+    await waitFor(() =>
+      expect(screen.queryByText('已更新，但不在目前搜尋範圍內')).not.toBeInTheDocument(),
+    )
+  })
+
   it('重設資料後，選取與「前往查看」標示的位置都清空', async () => {
     const user = userEvent.setup()
     // 與初始資料中最近的一筆（job-041 會計專員）同識別碼：重設後若選取沒清，那筆會被標成選取

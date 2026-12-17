@@ -38,8 +38,12 @@ export function useJobBrowsing({ query, searchCenter, showAllJobs }: JobBrowsing
   const [isListExpanded, setIsListExpanded] = useState(false)
   const [detailJob, setDetailJob] = useState<Job | null>(null)
   const [isCreatingJob, setIsCreatingJob] = useState(false)
-  const [savedJob, setSavedJob] = useState<SavedJob | null>(null)
-  // 記下當時的搜尋中心：搜尋中心每次更換都是新物件，換了之後這個位置就不再標示
+  // 存檔後提示與「前往查看」標示的位置都記下當時的搜尋中心：
+  // 搜尋中心每次更換都是新物件，換了之後提示與標示就不再顯示
+  const [savedJob, setSavedJob] = useState<{
+    readonly saved: SavedJob
+    readonly searchCenter: SearchCenter
+  } | null>(null)
   const [viewedJob, setViewedJob] = useState<{
     readonly jobId: string
     readonly focus: MapFocus
@@ -60,7 +64,7 @@ export function useJobBrowsing({ query, searchCenter, showAllJobs }: JobBrowsing
     }
     // 詳情若開著就關掉，提示才看得到
     setDetailJob(null)
-    setSavedJob({ job, action, reason })
+    setSavedJob({ saved: { job, action, reason }, searchCenter })
   }
 
   function viewSavedJob({ job, reason }: SavedJob) {
@@ -89,13 +93,14 @@ export function useJobBrowsing({ query, searchCenter, showAllJobs }: JobBrowsing
     detailJob,
     isCreatingJob,
     mapFocus: viewedJob?.searchCenter === searchCenter ? viewedJob.focus : null,
-    savedJobNotice: savedJob
-      ? ({
-          message: savedJobNoticeMessage(savedJob),
-          view: () => viewSavedJob(savedJob),
-          dismiss: () => setSavedJob(null),
-        } satisfies SavedJobNoticeState)
-      : null,
+    savedJobNotice:
+      savedJob?.searchCenter === searchCenter
+        ? ({
+            message: savedJobNoticeMessage(savedJob.saved),
+            view: () => viewSavedJob(savedJob.saved),
+            dismiss: () => setSavedJob(null),
+          } satisfies SavedJobNoticeState)
+        : null,
 
     /** 點清單中的一筆：選取它並開啟詳情 */
     openJob(job: Job) {
@@ -117,14 +122,19 @@ export function useJobBrowsing({ query, searchCenter, showAllJobs }: JobBrowsing
     jobUpdated(job: Job) {
       void handleSaved(job, 'updated')
     },
-    /** 重設資料成功後呼叫：職缺換成初始資料，選取與「前往查看」標示的位置都清空 */
+    /** 重設資料成功後呼叫：職缺換成初始資料，選取、存檔後提示與「前往查看」標示的位置都清空 */
     jobsReset() {
       setSelection(null)
+      setSavedJob(null)
       setViewedJob(null)
     },
-    /** 刪除成功後呼叫：選取中或「前往查看」的若是這筆就清掉，不留下指向已不存在職缺的狀態 */
+    /**
+     * 刪除成功後呼叫：選取中、存檔後提示或「前往查看」的若是這筆就清掉，
+     * 不留下指向已不存在職缺的狀態
+     */
     jobDeleted(jobId: string) {
       setSelection((current) => clearIfDeleted(current, jobId))
+      setSavedJob((current) => (current?.saved.job.id === jobId ? null : current))
       setViewedJob((current) => clearIfDeleted(current, jobId))
     },
   }
