@@ -22,8 +22,15 @@ function EmptyState() {
   )
 }
 
+interface JobListProps {
+  readonly query: JobSearchQuery
+  /** 與地圖共用的選取狀態：被選取的一筆會捲到可見處並標示 */
+  readonly selectedJobId?: string | null
+  readonly onSelectJob?: (jobId: string) => void
+}
+
 /** 依查詢條件顯示職缺清單（載入中、查無職缺、清單三種狀態） */
-export function JobList({ query }: { query: JobSearchQuery }) {
+export function JobList({ query, selectedJobId = null, onSelectJob }: JobListProps) {
   const { data, isPending, isError } = useJobSearch(query)
 
   if (isPending) return <LoadingState />
@@ -34,7 +41,12 @@ export function JobList({ query }: { query: JobSearchQuery }) {
   return (
     <ul aria-label="職缺清單" className="space-y-3">
       {data.jobs.map((item) => (
-        <JobListItem key={item.job.id} item={item} />
+        <JobListItem
+          key={item.job.id}
+          item={item}
+          selected={item.job.id === selectedJobId}
+          onSelect={onSelectJob}
+        />
       ))}
     </ul>
   )

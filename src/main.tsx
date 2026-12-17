@@ -2,6 +2,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import { createGoogleMapView } from './infrastructure/google-maps/google-map-view'
 import { createHttpClient } from './infrastructure/http-client'
 import { createApiJobRepository } from './infrastructure/job-api-repository'
 import { App } from './presentation/App'
@@ -19,9 +20,20 @@ if (!rootElement) {
 
 const queryClient = createQueryClient()
 const jobRepository = createApiJobRepository(createHttpClient())
+// 金鑰與 Map ID 來自不進版控的 .env.local；未設定 Map ID 時使用示範 Map ID
+const browserServices = {
+  MapView: createGoogleMapView({
+    apiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
+    mapId: import.meta.env.VITE_GOOGLE_MAPS_MAP_ID,
+  }),
+}
 
 createRoot(rootElement).render(
   <StrictMode>
-    <App queryClient={queryClient} jobRepository={jobRepository} />
+    <App
+      queryClient={queryClient}
+      jobRepository={jobRepository}
+      browserServices={browserServices}
+    />
   </StrictMode>,
 )

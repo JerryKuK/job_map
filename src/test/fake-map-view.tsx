@@ -1,0 +1,38 @@
+// 測試用的假地圖：把收到的輸入以可查詢的文字與按鈕呈現，取代真的 Google 地圖
+import type { MapViewProps, MarkerKind } from '../application/map-view'
+
+const KIND_TEXT: Record<MarkerKind, string> = {
+  fullTime: '正職',
+  partTime: '打工',
+  both: '兩者皆是',
+}
+
+export function FakeMapView({
+  center,
+  radiusKm,
+  markers,
+  selectedJobId,
+  onSelectJob,
+}: MapViewProps) {
+  const selected = markers.find((marker) => marker.id === selectedJobId)
+  return (
+    <div role="region" aria-label="假地圖">
+      <p>
+        地圖中心 {center.lat.toFixed(4)},{center.lng.toFixed(4)}
+      </p>
+      <p>
+        搜尋範圍圓 圓心 {center.lat.toFixed(4)},{center.lng.toFixed(4)} 半徑 {radiusKm} 公里
+      </p>
+      <p>地圖移到 {selected ? selected.title : '（無）'}</p>
+      <ul aria-label="地圖標記">
+        {markers.map((marker) => (
+          <li key={marker.id}>
+            <button type="button" data-color={marker.color} onClick={() => onSelectJob(marker.id)}>
+              標記 {marker.title}（{KIND_TEXT[marker.kind]}）
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
