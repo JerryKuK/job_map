@@ -128,9 +128,9 @@ export default defineConfig([
     },
   },
 
-  // Node 環境執行的設定檔
+  // Node 環境執行的設定檔與打包設定用的程式
   {
-    files: ['*.config.{js,ts}'],
+    files: ['*.config.{js,ts}', 'vite/**/*.ts'],
     languageOptions: { globals: globals.node },
   },
 
