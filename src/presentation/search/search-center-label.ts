@@ -14,10 +14,10 @@ function displayAddress(address: string): string {
   return address.trim().replace(LEADING_POSTAL_CODE_AND_COUNTRY, '').replace(SPACE_NEXT_TO_CJK, '')
 }
 
-/** 搜尋中心在畫面上的名稱；null 代表第一次定位還沒有結果 */
-export function searchCenterLabel(searchCenter: SearchCenter | null): string {
-  switch (searchCenter?.source) {
-    case undefined:
+/** 搜尋中心在畫面上的名稱 */
+export function searchCenterLabel(searchCenter: SearchCenter): string {
+  switch (searchCenter.source) {
+    case 'locating':
       return `定位中，暫以${DEFAULT_LOCATION_NAME}`
     case 'myLocation':
       return '我的位置'

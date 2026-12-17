@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_LOCATION } from '../../domain/coordinates'
 import { searchCenterLabel } from './search-center-label'
 
 describe('搜尋中心在標題上的名稱', () => {
@@ -36,6 +37,8 @@ describe('搜尋中心在標題上的名稱', () => {
         reason: 'denied',
       }),
     ).toBe('台北車站')
-    expect(searchCenterLabel(null)).toBe('定位中，暫以台北車站')
+    expect(searchCenterLabel({ source: 'locating', coordinates: DEFAULT_LOCATION })).toBe(
+      '定位中，暫以台北車站',
+    )
   })
 })

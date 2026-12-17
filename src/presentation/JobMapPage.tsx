@@ -1,5 +1,4 @@
 import { useId, useState } from 'react'
-import { createDefaultJobSearchQuery } from '../application/job-search-query'
 import type { JobSelection, MapFocus } from '../application/map-view'
 import type { SearchPreferencesStore } from '../application/search-preferences'
 import type { Job } from '../domain/job'
@@ -35,16 +34,11 @@ interface JobMapPageProps {
 /** JobMap 的畫面本體：清單面板、地圖、測試面板與新增職缺表單 */
 export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
   const browserServices = useBrowserServices()
-  // 搜尋範圍與分頁來自保存的搜尋偏好；搜尋中心來自定位，第一次定位有結果前暫用預設位置
-  const [baseQuery] = useState(createDefaultJobSearchQuery)
+  // 搜尋範圍與分頁來自保存的搜尋偏好；搜尋中心來自定位、地圖中心或地址
   const [preferences, updatePreferences] = useSearchPreferences(searchPreferencesStore)
   const searchCenterControl = useSearchCenter(browserServices.geolocation)
   const { searchCenter, myLocation, locating, returnToMyLocation } = searchCenterControl
-  const query = {
-    ...baseQuery,
-    ...preferences,
-    center: searchCenter?.coordinates ?? baseQuery.center,
-  }
+  const query = { ...preferences, center: searchCenter.coordinates }
   const changeRadius = (radiusKm: number) => updatePreferences({ radiusKm })
   // 地圖與清單共用的選取狀態：點標記時清單捲到該筆並標示，點清單時地圖移到該標記。
   // 每次選取都換成新物件，再點同一筆時地圖也會移回去
@@ -61,7 +55,7 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
   const [viewedJob, setViewedJob] = useState<{
     readonly jobId: string
     readonly focus: MapFocus
-    readonly searchCenter: SearchCenter | null
+    readonly searchCenter: SearchCenter
   } | null>(null)
   const mapFocus = viewedJob?.searchCenter === searchCenter ? viewedJob.focus : null
   const hiddenReasonOf = useSavedJobHiddenReason()
@@ -135,7 +129,7 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
                 </button>
               </div>
               {/* 預設位置提示放在面板的控制項區，手機版收合時也看得到 */}
-              {searchCenter?.source === 'defaultLocation' && (
+              {searchCenter.source === 'defaultLocation' && (
                 <div className="mb-2 md:mb-3">
                   <DefaultLocationNotice reason={searchCenter.reason} />
                 </div>

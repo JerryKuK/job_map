@@ -11,8 +11,11 @@ import { DEFAULT_LOCATION, type Coordinates } from '../../domain/coordinates'
  * 全部只存在記憶體中，不保存；重新整理後重新定位。
  */
 export function useSearchCenter(geolocation: GeolocationService) {
-  // null 代表第一次定位還沒有結果
-  const [searchCenter, setSearchCenter] = useState<SearchCenter | null>(null)
+  // 第一次定位還沒有結果時暫以預設位置查詢
+  const [searchCenter, setSearchCenter] = useState<SearchCenter>(() => ({
+    source: 'locating',
+    coordinates: { ...DEFAULT_LOCATION },
+  }))
   // 最近一次取得的我的位置；搜尋中心換成其他來源時仍保留，供地圖標示
   const [myLocation, setMyLocation] = useState<Coordinates | null>(null)
   const [locating, setLocating] = useState(true)

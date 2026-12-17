@@ -20,3 +20,20 @@ export function fakeGeolocation(...results: GeolocationResult[]): GeolocationSer
     },
   }
 }
+
+/** 定位要等測試呼叫 resolve 才回來，用來模擬定位很慢、結果晚到 */
+export function slowGeolocation() {
+  const waiting: ((result: GeolocationResult) => void)[] = []
+  return {
+    service: {
+      getCurrentLocation: () =>
+        new Promise<GeolocationResult>((resolve) => {
+          waiting.push(resolve)
+        }),
+    } satisfies GeolocationService,
+    /** 讓目前還在等的定位全部以 result 回來 */
+    resolve(result: GeolocationResult) {
+      for (const resolve of waiting.splice(0)) resolve(result)
+    },
+  }
+}
