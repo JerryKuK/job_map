@@ -4,6 +4,8 @@ import type { Coordinates } from './coordinates'
 /** 僱用類型：正職（月薪）或打工（時薪） */
 export type EmploymentType = 'fullTime' | 'partTime'
 
+export const EMPLOYMENT_TYPES: readonly EmploymentType[] = ['fullTime', 'partTime']
+
 /** 薪資區間（新台幣正整數，最低不高於最高） */
 export interface SalaryRange {
   readonly min: number
@@ -88,7 +90,7 @@ export function salaryRuleViolations(
 ): SalaryRuleViolation[] {
   if (employmentTypes.length === 0) return ['noEmploymentType']
   const violations: SalaryRuleViolation[] = []
-  for (const type of ['fullTime', 'partTime'] as const) {
+  for (const type of EMPLOYMENT_TYPES) {
     const kind = SALARY_KIND_OF[type]
     const included = employmentTypes.includes(type)
     const range = salary[kind]

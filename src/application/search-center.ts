@@ -17,5 +17,3 @@ export type SearchCenter =
   | { readonly source: 'mapCenter'; readonly coordinates: Coordinates }
   /** address 是選取的地址文字，顯示在畫面上說明目前以哪裡為中心 */
   | { readonly source: 'address'; readonly coordinates: Coordinates; readonly address: string }
-
-export type SearchCenterSource = SearchCenter['source']

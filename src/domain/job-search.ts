@@ -7,6 +7,11 @@ export type EmploymentFilter = 'all' | 'fullTime' | 'partTime'
 
 export const EMPLOYMENT_FILTERS: readonly EmploymentFilter[] = ['all', 'fullTime', 'partTime']
 
+/** 是否為合法的僱用類型篩選（用來檢查保存值、查詢參數等外部輸入） */
+export function isEmploymentFilter(value: unknown): value is EmploymentFilter {
+  return (EMPLOYMENT_FILTERS as readonly unknown[]).includes(value)
+}
+
 export interface JobSearchCriteria {
   readonly center: Coordinates
   /** 搜尋範圍（公里） */

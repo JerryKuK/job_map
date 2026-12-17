@@ -1,8 +1,9 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import type { JobDraft } from '../../domain/job'
+import { EMPLOYMENT_TYPES, SALARY_KIND_OF, type JobDraft, type SalaryKind } from '../../domain/job'
 import { AddressSearchBox } from '../address/AddressSearchBox'
 import { useBrowserServices } from '../browser-services'
+import { EMPLOYMENT_TYPE_LABELS, SALARY_KIND_LABELS } from '../employment-type-display'
 import { useFocusTrap } from '../shared/use-focus-trap'
 import {
   EMPTY_JOB_FORM_VALUES,
@@ -20,6 +21,8 @@ const MODE_TEXT: Record<JobFormMode, { title: string; submit: string; submitting
   create: { title: '新增職缺', submit: '新增', submitting: '新增中…' },
   edit: { title: '編輯職缺', submit: '儲存', submitting: '儲存中…' },
 }
+
+const SALARY_UNITS: Record<SalaryKind, string> = { monthly: '元／月', hourly: '元／小時' }
 
 export interface JobFormDialogProps {
   readonly mode: JobFormMode
@@ -113,7 +116,9 @@ export function JobFormDialog({
     )
   }
 
-  function salaryRange(kind: 'monthly' | 'hourly', label: string, unit: string): ReactNode {
+  function salaryRange(kind: SalaryKind): ReactNode {
+    const label = SALARY_KIND_LABELS[kind]
+    const unit = SALARY_UNITS[kind]
     const fields =
       kind === 'monthly'
         ? (['monthlyMin', 'monthlyMax'] as const)
@@ -177,30 +182,22 @@ export function JobFormDialog({
             <fieldset {...describe('employmentTypes')}>
               <legend className="mb-1 text-sm font-medium">僱用類型（可複選）</legend>
               <div className="flex gap-4">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={values.fullTime}
-                    onChange={(event) => update({ fullTime: event.target.checked })}
-                    className="size-4 accent-emerald-600"
-                  />
-                  正職
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={values.partTime}
-                    onChange={(event) => update({ partTime: event.target.checked })}
-                    className="size-4 accent-emerald-600"
-                  />
-                  打工
-                </label>
+                {EMPLOYMENT_TYPES.map((type) => (
+                  <label key={type} className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={values[type]}
+                      onChange={(event) => update({ [type]: event.target.checked })}
+                      className="size-4 accent-emerald-600"
+                    />
+                    {EMPLOYMENT_TYPE_LABELS[type]}
+                  </label>
+                ))}
               </div>
               <FieldError id={errorId('employmentTypes')} message={errors.employmentTypes} />
             </fieldset>
 
-            {values.fullTime && salaryRange('monthly', '月薪', '元／月')}
-            {values.partTime && salaryRange('hourly', '時薪', '元／小時')}
+            {EMPLOYMENT_TYPES.map((type) => values[type] && salaryRange(SALARY_KIND_OF[type]))}
 
             <div>
               <AddressSearchBox

@@ -36,7 +36,7 @@ export function givenSearchApiUsesRadius(radiusKm: number) {
     http.get('/api/jobs', ({ request }) => {
       const params = new URL(request.url).searchParams
       const center = { lat: Number(params.get('lat')), lng: Number(params.get('lng')) }
-      const employmentFilter = params.get('employmentType') as EmploymentFilter
+      const employmentFilter = params.get('employmentFilter') as EmploymentFilter
       return HttpResponse.json(
         searchJobs(jobStore.getAll(), { center, radiusKm, employmentFilter }),
       )

@@ -1,9 +1,7 @@
 // 地圖顯示的介面：presentation 只依賴這組型別，實際的 Google 地圖實作在 infrastructure，
 // 測試時換成假的實作（規格「瀏覽器與 Google 這一側」的接縫）
 import type { Coordinates } from '../domain/coordinates'
-
-/** 標記代表的僱用類型組合：純正職、純打工、兩者皆是 */
-export type MarkerKind = 'fullTime' | 'partTime' | 'both'
+import type { EmploymentCombination } from '../domain/job'
 
 /** 地圖上的一個職缺標記 */
 export interface JobMarker {
@@ -11,8 +9,9 @@ export interface JobMarker {
   readonly id: string
   readonly title: string
   readonly location: Coordinates
-  readonly kind: MarkerKind
-  /** 標記顏色（CSS 色碼），由 presentation 依 kind 決定，與圖例一致 */
+  /** 職缺的僱用類型組合：只有正職、只有打工、兩者皆是 */
+  readonly kind: EmploymentCombination
+  /** 標記顏色；實際色碼由 presentation 的僱用類型對照表依 kind 決定，與圖例一致 */
   readonly color: string
 }
 

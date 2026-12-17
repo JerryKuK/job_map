@@ -39,7 +39,7 @@ export function createApiJobRepository(http: AxiosInstance): JobRepository {
             lat: query.center.lat,
             lng: query.center.lng,
             radiusKm: query.radiusKm,
-            employmentType: query.employmentFilter,
+            employmentFilter: query.employmentFilter,
           },
           signal: options?.signal,
         })

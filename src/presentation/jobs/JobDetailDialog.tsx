@@ -7,12 +7,8 @@ import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { useEscapeKey } from '../shared/use-escape-key'
 import { useFocusTrap } from '../shared/use-focus-trap'
 import { EditJobDialog } from './EditJobDialog'
-import {
-  EMPLOYMENT_TYPE_BADGE_STYLES,
-  EMPLOYMENT_TYPE_LABELS,
-  formatPostedAt,
-  formatSalaryRange,
-} from './format'
+import { formatPostedAt } from './format'
+import { EmploymentTypeBadges, SalaryLines } from './JobEmploymentDetails'
 import { useDeleteJob, useJobDetail } from './use-job-detail'
 
 /**
@@ -144,21 +140,11 @@ export function JobDetailDialog({
               retrying={isFetching}
             />
           )}
-          <div className="flex flex-wrap gap-2">
-            {job.employmentTypes.map((type) => (
-              <span
-                key={type}
-                className={`rounded px-2 py-0.5 text-xs font-medium ${EMPLOYMENT_TYPE_BADGE_STYLES[type]}`}
-              >
-                {EMPLOYMENT_TYPE_LABELS[type]}
-              </span>
-            ))}
-          </div>
+          <EmploymentTypeBadges types={job.employmentTypes} />
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
             <dt className="text-slate-500">薪資</dt>
-            <dd className="space-y-0.5">
-              {job.salary.monthly && <p>{formatSalaryRange('月薪', job.salary.monthly)}</p>}
-              {job.salary.hourly && <p>{formatSalaryRange('時薪', job.salary.hourly)}</p>}
+            <dd>
+              <SalaryLines salary={job.salary} className="space-y-0.5" />
             </dd>
             <dt className="text-slate-500">地址</dt>
             <dd>{job.address}</dd>

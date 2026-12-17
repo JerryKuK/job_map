@@ -1,6 +1,6 @@
 // 搜尋偏好：保存在瀏覽器中、重新整理後沿用的查詢設定（搜尋範圍與目前分頁）。
 // 搜尋中心依規格不保存，所以不在這裡。
-import { EMPLOYMENT_FILTERS, type EmploymentFilter } from '../domain/job-search'
+import { isEmploymentFilter, type EmploymentFilter } from '../domain/job-search'
 import { DEFAULT_SEARCH_RADIUS_KM, isValidSearchRadius } from '../domain/search-radius'
 
 export interface SearchPreferences {
@@ -17,10 +17,6 @@ export const DEFAULT_SEARCH_PREFERENCES: SearchPreferences = {
 export interface SearchPreferencesStore {
   load(): SearchPreferences
   save(preferences: SearchPreferences): void
-}
-
-function isEmploymentFilter(value: unknown): value is EmploymentFilter {
-  return (EMPLOYMENT_FILTERS as readonly unknown[]).includes(value)
 }
 
 /**

@@ -46,5 +46,3 @@ export const jobSearchResponseSchema = z.object({
   jobs: z.array(z.object({ job: jobSchema, distanceKm: z.number().nonnegative() })),
   counts: z.object({ all: countSchema, fullTime: countSchema, partTime: countSchema }),
 })
-
-export type JobSearchResponse = z.infer<typeof jobSearchResponseSchema>

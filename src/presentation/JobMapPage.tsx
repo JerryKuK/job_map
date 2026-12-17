@@ -153,7 +153,7 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
             />
           </EmploymentTabPanel>
         </JobListPanel>
-        <section aria-label="地圖" className="relative min-h-0 flex-1">
+        <section aria-label="職缺地圖區" className="relative min-h-0 flex-1">
           <JobMapPanel
             query={query}
             myLocation={myLocation}

@@ -1,12 +1,7 @@
 // 測試用的假地圖：把收到的輸入以可查詢的文字與按鈕呈現，取代真的 Google 地圖
 import { useState } from 'react'
-import type { JobSelection, MapViewProps, MarkerKind } from '../application/map-view'
-
-const KIND_TEXT: Record<MarkerKind, string> = {
-  fullTime: '正職',
-  partTime: '打工',
-  both: '兩者皆是',
-}
+import type { JobSelection, MapViewProps } from '../application/map-view'
+import { EMPLOYMENT_COMBINATION_LABELS } from '../presentation/employment-type-display'
 
 export function FakeMapView({
   center,
@@ -52,7 +47,7 @@ export function FakeMapView({
         {markers.map((marker) => (
           <li key={marker.id}>
             <button type="button" data-color={marker.color} onClick={() => onSelectJob(marker.id)}>
-              標記 {marker.title}（{KIND_TEXT[marker.kind]}）
+              標記 {marker.title}（{EMPLOYMENT_COMBINATION_LABELS[marker.kind]}）
             </button>
           </li>
         ))}

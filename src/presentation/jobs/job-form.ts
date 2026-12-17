@@ -3,12 +3,15 @@ import * as z from 'zod'
 import type { Coordinates } from '../../domain/coordinates'
 import {
   isValidSalaryAmount,
+  SALARY_KIND_OF,
   salaryRangeViolation,
   salaryRuleViolations,
   type EmploymentType,
   type JobDraft,
+  type SalaryKind,
   type SalaryRange,
 } from '../../domain/job'
+import { SALARY_KIND_LABELS } from '../employment-type-display'
 
 /** 表單欄位的原始值：薪資保留輸入框的文字，送出時才轉成數字 */
 export interface JobFormValues {
@@ -74,10 +77,6 @@ function employmentTypesOf(values: Pick<JobFormValues, 'fullTime' | 'partTime'>)
   return types
 }
 
-const SALARY_LABELS = { monthly: '月薪', hourly: '時薪' } as const
-
-type SalaryKind = keyof typeof SALARY_LABELS
-
 type SalaryField = 'monthlyMin' | 'monthlyMax' | 'hourlyMin' | 'hourlyMax'
 
 const SALARY_FIELDS: Record<SalaryKind, { min: SalaryField; max: SalaryField }> = {
@@ -117,11 +116,8 @@ const jobFormSchema = z
     }
 
     // 只檢查已勾選的僱用類型對應的薪資；未勾選的那組不會送出
-    const included: SalaryKind[] = []
-    if (values.fullTime) included.push('monthly')
-    if (values.partTime) included.push('hourly')
-    for (const kind of included) {
-      const label = SALARY_LABELS[kind]
+    for (const kind of employmentTypesOf(values).map((type) => SALARY_KIND_OF[type])) {
+      const label = SALARY_KIND_LABELS[kind]
       const fields = SALARY_FIELDS[kind]
       const range = salaryRangeOf(values, kind)
       let amountsValid = true
@@ -150,10 +146,12 @@ const jobFormSchema = z
     companyName: values.companyName.trim(),
     employmentTypes: employmentTypesOf(values),
     // 未勾選的僱用類型不保留薪資
-    salary: {
-      ...(values.fullTime && { monthly: salaryRangeOf(values, 'monthly') }),
-      ...(values.partTime && { hourly: salaryRangeOf(values, 'hourly') }),
-    },
+    salary: Object.fromEntries(
+      employmentTypesOf(values).map((type) => [
+        SALARY_KIND_OF[type],
+        salaryRangeOf(values, SALARY_KIND_OF[type]),
+      ]),
+    ),
     address: values.address.trim(),
     // superRefine 已確認選取過地址，此時一定有座標
     location: values.location as Coordinates,

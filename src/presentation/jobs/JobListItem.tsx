@@ -1,11 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { JobWithDistance } from '../../domain/job-search'
-import {
-  EMPLOYMENT_TYPE_BADGE_STYLES as BADGE_STYLES,
-  EMPLOYMENT_TYPE_LABELS,
-  formatDistance,
-  formatSalaryRange,
-} from './format'
+import { formatDistance } from './format'
+import { EmploymentTypeBadges, SalaryLines } from './JobEmploymentDetails'
 
 interface JobListItemProps {
   readonly item: JobWithDistance
@@ -51,20 +47,10 @@ export function JobListItem({ item, onOpenDetail, selected = false }: JobListIte
           {formatDistance(distanceKm)}
         </span>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        {job.employmentTypes.map((type) => (
-          <span
-            key={type}
-            className={`rounded px-2 py-0.5 text-xs font-medium ${BADGE_STYLES[type]}`}
-          >
-            {EMPLOYMENT_TYPE_LABELS[type]}
-          </span>
-        ))}
+      <div className="mt-2">
+        <EmploymentTypeBadges types={job.employmentTypes} />
       </div>
-      <div className="mt-2 space-y-0.5 text-sm text-slate-700">
-        {job.salary.monthly && <p>{formatSalaryRange('月薪', job.salary.monthly)}</p>}
-        {job.salary.hourly && <p>{formatSalaryRange('時薪', job.salary.hourly)}</p>}
-      </div>
+      <SalaryLines salary={job.salary} className="mt-2 space-y-0.5 text-sm text-slate-700" />
     </li>
   )
 }

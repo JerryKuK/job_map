@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw/http'
 import { delay } from 'msw/utils/delay'
-import { EMPLOYMENT_FILTERS, searchJobs, type EmploymentFilter } from '../../domain/job-search'
+import { isEmploymentFilter, searchJobs } from '../../domain/job-search'
 import type { Job } from '../../domain/job'
 import { isValidSearchRadius } from '../../domain/search-radius'
 import { jobDraftSchema } from '../job-api-schema'
@@ -15,9 +15,14 @@ function parseNumberParam(params: URLSearchParams, name: string): number {
   return raw === null || raw.trim() === '' ? Number.NaN : Number(raw)
 }
 
-function isEmploymentFilter(value: string | null): value is EmploymentFilter {
-  return EMPLOYMENT_FILTERS.includes(value as EmploymentFilter)
+const notFound = () => HttpResponse.json({ message: '找不到這筆職缺' }, { status: 404 })
+
+/** 讀取並驗證請求中的職缺內容；請求不是 JSON 時也視為驗證失敗 */
+async function parseJobDraft(request: Request) {
+  return jobDraftSchema.safeParse(await request.json().catch(() => undefined))
 }
+
+const invalidDraft = () => HttpResponse.json({ message: '職缺內容不正確' }, { status: 400 })
 
 /**
  * 依失敗設定決定是否要讓這個請求失敗；先等設定的延遲，回傳 null 表示照常處理。
@@ -50,7 +55,7 @@ export function createHandlers(store: JobStore) {
     // 健康檢查，用來確認模擬 API 已啟動
     http.get('/api/health', () => HttpResponse.json({ status: 'ok' })),
 
-    // 查詢職缺：GET /api/jobs?lat=&lng=&radiusKm=&employmentType=all|fullTime|partTime
+    // 查詢職缺：GET /api/jobs?lat=&lng=&radiusKm=&employmentFilter=all|fullTime|partTime
     http.get('/api/jobs', async ({ request }) => {
       const failure = await simulateFailure('read')
       if (failure) return failure
@@ -59,7 +64,7 @@ export function createHandlers(store: JobStore) {
       const lat = parseNumberParam(params, 'lat')
       const lng = parseNumberParam(params, 'lng')
       const radiusKm = parseNumberParam(params, 'radiusKm')
-      const employmentFilter = params.get('employmentType')
+      const employmentFilter = params.get('employmentFilter')
 
       const isValid =
         Math.abs(lat) <= 90 &&
@@ -81,10 +86,7 @@ export function createHandlers(store: JobStore) {
       if (failure) return failure
 
       const job = store.findById(params.id)
-      if (!job) {
-        return HttpResponse.json({ message: '找不到這筆職缺' }, { status: 404 })
-      }
-      return HttpResponse.json(job)
+      return job ? HttpResponse.json(job) : notFound()
     }),
 
     // 新增職缺：POST /api/jobs，識別碼與刊登時間在這裡產生，成功回 201 與新增後的職缺
@@ -92,10 +94,8 @@ export function createHandlers(store: JobStore) {
       const failure = await simulateFailure('write')
       if (failure) return failure
 
-      const draft = jobDraftSchema.safeParse(await request.json().catch(() => undefined))
-      if (!draft.success) {
-        return HttpResponse.json({ message: '職缺內容不正確' }, { status: 400 })
-      }
+      const draft = await parseJobDraft(request)
+      if (!draft.success) return invalidDraft()
       const job: Job = {
         id: crypto.randomUUID(),
         ...draft.data,
@@ -111,14 +111,10 @@ export function createHandlers(store: JobStore) {
       if (failure) return failure
 
       const existing = store.findById(params.id)
-      if (!existing) {
-        return HttpResponse.json({ message: '找不到這筆職缺' }, { status: 404 })
-      }
+      if (!existing) return notFound()
       // jobDraftSchema 會略過請求中多帶的 id、postedAt，不讓它們被改動
-      const draft = jobDraftSchema.safeParse(await request.json().catch(() => undefined))
-      if (!draft.success) {
-        return HttpResponse.json({ message: '職缺內容不正確' }, { status: 400 })
-      }
+      const draft = await parseJobDraft(request)
+      if (!draft.success) return invalidDraft()
       // 整筆取代：未勾選的僱用類型對應的薪資不會從舊資料殘留
       const job: Job = { id: existing.id, ...draft.data, postedAt: existing.postedAt }
       store.replace(job)
@@ -130,9 +126,7 @@ export function createHandlers(store: JobStore) {
       const failure = await simulateFailure('write')
       if (failure) return failure
 
-      if (!store.remove(params.id)) {
-        return HttpResponse.json({ message: '找不到這筆職缺' }, { status: 404 })
-      }
+      if (!store.remove(params.id)) return notFound()
       return new HttpResponse(null, { status: 204 })
     }),
 
