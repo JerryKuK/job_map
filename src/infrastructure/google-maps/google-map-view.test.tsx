@@ -12,6 +12,7 @@ const props = {
   markers: [],
   selectedJobId: null,
   onSelectJob: () => {},
+  onUserMoveEnd: () => {},
 }
 
 describe('Google 地圖的錯誤提示', () => {

@@ -34,7 +34,7 @@ export function EmploymentTabs({ query, onChange }: EmploymentTabsProps) {
   const counts = useEmploymentFilterCounts(query)
 
   return (
-    <div role="tablist" aria-label="僱用類型" className="mb-4 flex gap-2">
+    <div role="tablist" aria-label="僱用類型" className="mb-3 flex gap-2 md:mb-4">
       {EMPLOYMENT_FILTERS.map((filter) => {
         const selected = filter === query.employmentFilter
         return (

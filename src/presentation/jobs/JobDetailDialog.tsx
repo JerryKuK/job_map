@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { JobNotFoundError } from '../../application/errors'
 import type { Job } from '../../domain/job'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -33,7 +34,10 @@ interface JobDetailDialogProps {
   readonly onClose: () => void
 }
 
-/** 職缺詳情（桌面版為置中的彈出視窗）；底部的操作列放刪除，之後的編輯入口也加在這裡 */
+/**
+ * 職缺詳情（置中的彈出視窗）；底部的操作列放刪除，之後的編輯入口也加在這裡。
+ * 以 portal 渲染在 body 底下：清單面板自成層疊環境，留在裡面會被齒輪按鈕等浮動元件蓋過。
+ */
 export function JobDetailDialog({ job: initialJob, onClose }: JobDetailDialogProps) {
   const titleId = useId()
   const { data: job = initialJob, error: loadError } = useJobDetail(initialJob)
@@ -55,7 +59,7 @@ export function JobDetailDialog({ job: initialJob, onClose }: JobDetailDialogPro
     deleteJob.mutate(job.id, { onSuccess: onClose })
   }
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
       <div
         role="dialog"
@@ -134,6 +138,7 @@ export function JobDetailDialog({ job: initialJob, onClose }: JobDetailDialogPro
           onCancel={() => setIsConfirmingDelete(false)}
         />
       )}
-    </div>
+    </div>,
+    document.body,
   )
 }

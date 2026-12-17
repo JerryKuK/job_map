@@ -7,7 +7,10 @@ import { BrowserServicesContext, type BrowserServices } from './browser-services
 import { EmploymentTabs } from './jobs/EmploymentTabs'
 import { JobList } from './jobs/JobList'
 import { JobRepositoryContext } from './jobs/job-repository-context'
+import { JobListPanel } from './layout/JobListPanel'
 import { JobMapPanel } from './map/JobMapPanel'
+import { MapLegend } from './map/MapLegend'
+import { SearchThisAreaButton } from './map/SearchThisAreaButton'
 import { SearchRadiusSlider } from './search/SearchRadiusSlider'
 import { DefaultLocationNotice } from './search/DefaultLocationNotice'
 import { searchCenterLabel } from './search/search-center-label'
@@ -42,45 +45,68 @@ export function App({
   const changeRadius = (radiusKm: number) => updatePreferences({ radiusKm })
   // 地圖與清單共用的選取狀態：點標記時清單捲到該筆並標示，點清單時地圖移到該標記
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null)
+  // 手機版底部面板是否展開（桌面版忽略）
+  const [isListExpanded, setIsListExpanded] = useState(true)
+
+  // 點地圖標記：手機版面板若收合就先展開，清單才能捲到並顯示該筆
+  function selectJobFromMap(jobId: string) {
+    setSelectedJobId(jobId)
+    setIsListExpanded(true)
+  }
 
   return (
     <QueryClientProvider client={queryClient}>
       <JobRepositoryContext.Provider value={jobRepository}>
         <BrowserServicesContext.Provider value={browserServices}>
-          <main className="min-h-screen bg-slate-50 text-slate-800">
-            <div className="mx-auto max-w-xl px-4 py-6">
-              <h1 className="text-2xl font-bold">JobMap 地圖找工作</h1>
-              <p className="mt-1 mb-4 text-sm text-slate-500">
-                {searchCenterLabel(searchCenter)}周邊 {query.radiusKm} 公里內的職缺
-              </p>
-              {searchCenter?.source === 'defaultLocation' && (
-                <div className="mb-4">
-                  <DefaultLocationNotice reason={searchCenter.reason} />
-                </div>
-              )}
-              <div className="mb-4">
-                <SearchRadiusSlider radiusKm={query.radiusKm} onChange={changeRadius} />
-              </div>
-              <EmploymentTabs
-                query={query}
-                onChange={(employmentFilter) => updatePreferences({ employmentFilter })}
-              />
-              {/* 地圖區塊暫放在清單上方；桌面並排與手機底部面板由工單 08 處理 */}
-              <section aria-label="地圖" className="mb-4">
-                <JobMapPanel
-                  query={query}
-                  myLocation={myLocation}
-                  locating={locating}
-                  onReturnToMyLocation={() => void returnToMyLocation()}
-                  selectedJobId={selectedJobId}
-                  onSelectJob={setSelectedJobId}
-                  onUserMoveEnd={searchCenterControl.mapMoved}
-                  canSearchThisArea={searchCenterControl.canSearchThisArea}
-                  onSearchThisArea={searchCenterControl.searchThisArea}
-                />
-              </section>
+          {/* 整頁固定為視窗高度不捲動：桌面左清單右地圖，手機上地圖下面板；斷點 768px（md） */}
+          <main className="flex h-dvh flex-col overflow-hidden bg-slate-50 text-slate-800 md:flex-row">
+            <JobListPanel
+              expanded={isListExpanded}
+              onExpandedChange={setIsListExpanded}
+              controls={
+                <>
+                  {/* 手機版標題與說明擠在同一行，讓出地圖的高度 */}
+                  <div className="mb-2 flex flex-wrap items-baseline gap-x-2 md:mb-3 md:block">
+                    <h1 className="text-base font-bold md:text-2xl">JobMap 地圖找工作</h1>
+                    <p className="text-xs text-slate-500 md:text-sm">
+                      {searchCenterLabel(searchCenter)}周邊 {query.radiusKm} 公里內的職缺
+                    </p>
+                  </div>
+                  {/* 預設位置提示放在面板的控制項區，手機版收合時也看得到 */}
+                  {searchCenter?.source === 'defaultLocation' && (
+                    <div className="mb-2 md:mb-3">
+                      <DefaultLocationNotice reason={searchCenter.reason} />
+                    </div>
+                  )}
+                  <div className="mb-2 md:mb-3">
+                    <SearchRadiusSlider radiusKm={query.radiusKm} onChange={changeRadius} />
+                  </div>
+                  <EmploymentTabs
+                    query={query}
+                    onChange={(employmentFilter) => updatePreferences({ employmentFilter })}
+                  />
+                  <MapLegend />
+                </>
+              }
+            >
               <JobList query={query} selectedJobId={selectedJobId} onSelectJob={setSelectedJobId} />
-            </div>
+            </JobListPanel>
+            <section aria-label="地圖" className="relative min-h-0 flex-1">
+              <JobMapPanel
+                query={query}
+                myLocation={myLocation}
+                locating={locating}
+                onReturnToMyLocation={() => void returnToMyLocation()}
+                selectedJobId={selectedJobId}
+                onSelectJob={selectJobFromMap}
+                onUserMoveEnd={searchCenterControl.mapMoved}
+                topOverlay={
+                  searchCenterControl.canSearchThisArea && (
+                    <SearchThisAreaButton onClick={searchCenterControl.searchThisArea} />
+                  )
+                }
+              />
+            </section>
           </main>
           <TestPanel />
         </BrowserServicesContext.Provider>
