@@ -33,8 +33,13 @@ export function JobListPanel({
     dragStartY.current = event.clientY
     // 上一次拖曳若沒有接著 click，旗標不能留到這一次
     ignoreNextClick.current = false
-    // 拖出握把範圍後仍要收到 pointerup（jsdom 沒有實作 setPointerCapture）
-    event.currentTarget.setPointerCapture?.(event.pointerId)
+    // 拖出握把範圍後仍要收到 pointerup。pointer 已不在作用中時 setPointerCapture 會拋出
+    // NotFoundError（瀏覽器偶發；jsdom 對 user-event 合成的 pointer 必定如此），此時略過即可
+    try {
+      event.currentTarget.setPointerCapture?.(event.pointerId)
+    } catch {
+      // 拿不到 capture 只影響拖出握把範圍的情況，點擊與一般拖曳照常
+    }
   }
 
   function handlePointerUp(event: PointerEvent) {
