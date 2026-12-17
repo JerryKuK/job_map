@@ -29,7 +29,8 @@ export interface JobSearchResult {
   readonly counts: EmploymentFilterCounts
 }
 
-function matchesFilter(job: Job, filter: EmploymentFilter): boolean {
+/** 職缺是否符合僱用類型篩選（「全部」分頁一律符合） */
+export function matchesEmploymentFilter(job: Job, filter: EmploymentFilter): boolean {
   return filter === 'all' || hasEmploymentType(job, filter)
 }
 
@@ -48,11 +49,11 @@ export function searchJobs(jobs: readonly Job[], criteria: JobSearchCriteria): J
     .filter((item) => item.distanceKm <= criteria.radiusKm)
 
   const countOf = (filter: EmploymentFilter) =>
-    inRange.filter((item) => matchesFilter(item.job, filter)).length
+    inRange.filter((item) => matchesEmploymentFilter(item.job, filter)).length
 
   return {
     jobs: inRange
-      .filter((item) => matchesFilter(item.job, criteria.employmentFilter))
+      .filter((item) => matchesEmploymentFilter(item.job, criteria.employmentFilter))
       .sort((a, b) => a.distanceKm - b.distanceKm),
     counts: { all: countOf('all'), fullTime: countOf('fullTime'), partTime: countOf('partTime') },
   }

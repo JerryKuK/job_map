@@ -27,6 +27,20 @@ export function useCreateJob() {
   })
 }
 
+/** 更新職缺；成功後重新查詢清單與這筆的詳情（完成前 isPending 維持 true），不做樂觀更新 */
+export function useUpdateJob() {
+  const repository = useJobRepository()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, draft }: { id: string; draft: JobDraft }) => repository.update(id, draft),
+    onSuccess: (job) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: jobKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: jobDetailKey(job.id) }),
+      ]),
+  })
+}
+
 /** 刪除職缺；成功（或職缺早已不存在）後重新查詢清單，不做樂觀更新 */
 export function useDeleteJob() {
   const repository = useJobRepository()

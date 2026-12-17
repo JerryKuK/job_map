@@ -45,6 +45,12 @@ export function createLocalStorageJobStore(
     getAll: load,
     findById: (id) => load().find((job) => job.id === id),
     add: (job) => save([...load(), job]),
+    replace(job) {
+      const jobs = load()
+      if (!jobs.some((stored) => stored.id === job.id)) return false
+      save(jobs.map((stored) => (stored.id === job.id ? job : stored)))
+      return true
+    },
     remove(id) {
       const jobs = load()
       const next = jobs.filter((job) => job.id !== id)

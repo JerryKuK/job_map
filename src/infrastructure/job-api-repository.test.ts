@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw/http'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { JobNotFoundError } from '../application/errors'
 import { DEFAULT_LOCATION } from '../domain/coordinates'
 import type { JobDraft } from '../domain/job'
 import { makeJob, northOfDefaultLocation } from '../test/job-fixtures'
@@ -148,6 +149,75 @@ describe('經由模擬 API 新增職缺', () => {
     await expect(
       repository.create({ ...draft, employmentTypes: ['fullTime'] }),
     ).rejects.toMatchObject({ cause: { response: { status: 400 } } })
+  })
+})
+
+describe('經由模擬 API 更新職缺', () => {
+  const original = makeJob({
+    id: 'job-1',
+    title: '店員',
+    location: northOfDefaultLocation(1),
+    employmentTypes: ['fullTime', 'partTime'],
+    postedAt: '2026-12-01T01:00:00.000Z',
+  })
+  const draft: JobDraft = {
+    title: '資深店員',
+    companyName: '晨光咖啡',
+    employmentTypes: ['fullTime'],
+    salary: { monthly: { min: 36000, max: 42000 } },
+    address: '台北市中正區忠孝西路一段 49 號',
+    location: northOfDefaultLocation(2),
+    description: '負責門市營運',
+  }
+
+  beforeEach(() => jobStore.replaceAll([original]))
+
+  it('以新內容取代原本的職缺，識別碼與刊登時間不變', async () => {
+    const updated = await repository.update('job-1', draft)
+
+    expect(updated).toEqual({ id: 'job-1', ...draft, postedAt: '2026-12-01T01:00:00.000Z' })
+    await expect(repository.getById('job-1')).resolves.toEqual(updated)
+  })
+
+  it('取消打工後，時薪區間從回應與 localStorage 中移除', async () => {
+    const updated = await repository.update('job-1', draft)
+
+    expect(updated.salary).toEqual({ monthly: { min: 36000, max: 42000 } })
+    expect(updated.salary).not.toHaveProperty('hourly')
+    const reloaded = createLocalStorageJobStore(() => []).findById('job-1')
+    expect(reloaded).toEqual(updated)
+    expect(reloaded?.salary).not.toHaveProperty('hourly')
+  })
+
+  it('請求中夾帶的識別碼與刊登時間不會改動原本的值', async () => {
+    const response = await fetch(new URL('/api/jobs/job-1', location.origin), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...draft, id: 'hijacked', postedAt: '2030-01-01T00:00:00.000Z' }),
+    })
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({
+      id: 'job-1',
+      postedAt: '2026-12-01T01:00:00.000Z',
+    })
+    expect(
+      createLocalStorageJobStore(() => [])
+        .getAll()
+        .map((job) => job.id),
+    ).toEqual(['job-1'])
+  })
+
+  it('更新不存在的職缺時拋出 JobNotFoundError，且不新增資料', async () => {
+    await expect(repository.update('missing', draft)).rejects.toBeInstanceOf(JobNotFoundError)
+    expect(jobStore.getAll()).toEqual([original])
+  })
+
+  it('僱用類型與薪資不符規則時，模擬 API 拒絕更新且原資料不變', async () => {
+    await expect(
+      repository.update('job-1', { ...draft, employmentTypes: ['partTime'] }),
+    ).rejects.toMatchObject({ cause: { response: { status: 400 } } })
+    expect(jobStore.findById('job-1')).toEqual(original)
   })
 })
 

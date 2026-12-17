@@ -299,6 +299,48 @@ describe('新增後不在搜尋範圍內', () => {
   })
 })
 
+describe('新增後不符合目前分頁', () => {
+  it('在搜尋範圍內但不符合目前分頁時顯示提示，「前往查看」切到「全部」並選取新職缺', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([makeJob({ id: 'a', title: '既有職缺', location: northOfDefaultLocation(2) })])
+    renderApp()
+    await user.click(await screen.findByRole('tab', { name: /正職/ }))
+
+    const form = await openCreateForm(user)
+    await fillValidPartTimeJob(user, form)
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+
+    const message = await screen.findByText('已新增，但不符合目前分頁')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await listedTitles()).toEqual(['既有職缺'])
+
+    const notice = message.closest<HTMLElement>('[role="status"]')!
+    await user.click(within(notice).getByRole('button', { name: '前往查看' }))
+
+    expect(screen.getByRole('tab', { name: /全部/ })).toHaveAttribute('aria-selected', 'true')
+    await waitFor(async () => expect(await listedTitles()).toEqual(['咖啡師', '既有職缺']))
+    const list = screen.getByRole('list', { name: '職缺清單' })
+    expect(list.querySelector('[aria-current="true"]')).toHaveTextContent('咖啡師')
+    expect(screen.getByRole('region', { name: '假地圖' })).toHaveTextContent('地圖移到 咖啡師')
+    expect(screen.queryByText('已新增，但不符合目前分頁')).not.toBeInTheDocument()
+  })
+
+  it('同時不在搜尋範圍內時，以不在搜尋範圍內的提示為優先', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([])
+    renderApp()
+    await user.click(await screen.findByRole('tab', { name: /正職/ }))
+
+    const form = await openCreateForm(user)
+    await fillValidPartTimeJob(user, form)
+    await dragFakePinTo(user, northOfDefaultLocation(8))
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+
+    expect(await screen.findByText('已新增，但不在目前搜尋範圍內')).toBeInTheDocument()
+    expect(screen.queryByText('已新增，但不符合目前分頁')).not.toBeInTheDocument()
+  })
+})
+
 describe('新增失敗', () => {
   it.each([
     ['serverError', '伺服器發生錯誤，請稍後再試'],
