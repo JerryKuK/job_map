@@ -23,34 +23,36 @@ describe('手機版底部清單面板', () => {
     vi.restoreAllMocks()
   })
 
-  it('可以收合與再展開', async () => {
+  it('預設收合，讓出地圖的高度', () => {
     renderApp()
-    const user = userEvent.setup()
 
-    await user.click(screen.getByRole('button', { name: '收合職缺清單' }))
     expect(screen.getByRole('button', { name: '展開職缺清單' })).toHaveAttribute(
       'aria-expanded',
       'false',
     )
+  })
+
+  it('可以展開與再收合', async () => {
+    renderApp()
+    const user = userEvent.setup()
 
     await user.click(screen.getByRole('button', { name: '展開職缺清單' }))
     expect(screen.getByRole('button', { name: '收合職缺清單' })).toHaveAttribute(
       'aria-expanded',
       'true',
     )
+
+    await user.click(screen.getByRole('button', { name: '收合職缺清單' }))
+    expect(screen.getByRole('button', { name: '展開職缺清單' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
   })
 
-  it('握把下拉收合、上拉展開', async () => {
+  it('握把上拉展開、下拉收合', async () => {
     renderApp()
     const user = userEvent.setup()
-    const handle = screen.getByRole('button', { name: '收合職缺清單' })
-
-    await user.pointer([
-      { keys: '[TouchA>]', target: handle, coords: { clientY: 500 } },
-      { pointerName: 'TouchA', coords: { clientY: 600 } },
-      { keys: '[/TouchA]' },
-    ])
-    expect(handle).toHaveAttribute('aria-expanded', 'false')
+    const handle = screen.getByRole('button', { name: '展開職缺清單' })
 
     await user.pointer([
       { keys: '[TouchA>]', target: handle, coords: { clientY: 600 } },
@@ -58,12 +60,19 @@ describe('手機版底部清單面板', () => {
       { keys: '[/TouchA]' },
     ])
     expect(handle).toHaveAttribute('aria-expanded', 'true')
+
+    await user.pointer([
+      { keys: '[TouchA>]', target: handle, coords: { clientY: 500 } },
+      { pointerName: 'TouchA', coords: { clientY: 600 } },
+      { keys: '[/TouchA]' },
+    ])
+    expect(handle).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('收合時點地圖標記，面板展開並顯示對應的職缺', async () => {
     renderApp()
     const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: '收合職缺清單' }))
+    expect(screen.getByRole('button', { name: '展開職缺清單' })).toBeInTheDocument()
 
     await user.click(await screen.findByRole('button', { name: '標記 咖啡師（正職）' }))
 

@@ -62,8 +62,8 @@ export function App({
   const changeRadius = (radiusKm: number) => updatePreferences({ radiusKm })
   // 地圖與清單共用的選取狀態：點標記時清單捲到該筆並標示，點清單時地圖移到該標記
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null)
-  // 手機版底部面板是否展開（桌面版忽略）
-  const [isListExpanded, setIsListExpanded] = useState(true)
+  // 手機版底部面板是否展開（桌面版忽略）；預設收合，讓手機版以地圖為主
+  const [isListExpanded, setIsListExpanded] = useState(false)
 
   const [isCreatingJob, setIsCreatingJob] = useState(false)
   // 剛存檔但不在目前清單中（不在搜尋範圍內或不符合目前分頁）的職缺；有值時顯示提示與「前往查看」
