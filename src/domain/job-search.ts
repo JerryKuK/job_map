@@ -1,0 +1,51 @@
+// 依搜尋中心、搜尋範圍與僱用類型篩選職缺（依 ADR 0001，由 API 端呼叫）
+import { distanceKm, type Coordinates } from './coordinates'
+import { hasEmploymentType, type Job } from './job'
+
+/** 僱用類型篩選：對應「全部／正職／打工」三個分頁 */
+export type EmploymentFilter = 'all' | 'fullTime' | 'partTime'
+
+export const EMPLOYMENT_FILTERS: readonly EmploymentFilter[] = ['all', 'fullTime', 'partTime']
+
+export interface JobSearchCriteria {
+  readonly center: Coordinates
+  /** 搜尋範圍（公里） */
+  readonly radiusKm: number
+  readonly employmentFilter: EmploymentFilter
+}
+
+/** 附上與搜尋中心距離的職缺 */
+export interface JobWithDistance {
+  readonly job: Job
+  readonly distanceKm: number
+}
+
+/** 各分頁的筆數 */
+export type EmploymentFilterCounts = Readonly<Record<EmploymentFilter, number>>
+
+export interface JobSearchResult {
+  /** 依距離由近到遠排序 */
+  readonly jobs: readonly JobWithDistance[]
+  readonly counts: EmploymentFilterCounts
+}
+
+function matchesFilter(job: Job, filter: EmploymentFilter): boolean {
+  return filter === 'all' || hasEmploymentType(job, filter)
+}
+
+export function searchJobs(jobs: readonly Job[], criteria: JobSearchCriteria): JobSearchResult {
+  // 剛好落在邊界上（距離等於搜尋範圍）也算符合
+  const inRange = jobs
+    .map((job) => ({ job, distanceKm: distanceKm(criteria.center, job.location) }))
+    .filter((item) => item.distanceKm <= criteria.radiusKm)
+
+  const countOf = (filter: EmploymentFilter) =>
+    inRange.filter((item) => matchesFilter(item.job, filter)).length
+
+  return {
+    jobs: inRange
+      .filter((item) => matchesFilter(item.job, criteria.employmentFilter))
+      .sort((a, b) => a.distanceKm - b.distanceKm),
+    counts: { all: countOf('all'), fullTime: countOf('fullTime'), partTime: countOf('partTime') },
+  }
+}

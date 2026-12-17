@@ -1,0 +1,13 @@
+// 職缺資料存取的介面；實作在 infrastructure，presentation 只依賴這個介面
+import type { JobSearchResult } from '../domain/job-search'
+import type { JobSearchQuery } from './job-search-query'
+
+export interface RequestOptions {
+  /** 取消請求用（TanStack Query 會在查詢條件改變時中止舊請求） */
+  readonly signal?: AbortSignal
+}
+
+export interface JobRepository {
+  /** 查詢搜尋範圍內符合僱用類型篩選的職缺，依距離排序並附上各分頁筆數 */
+  search(query: JobSearchQuery, options?: RequestOptions): Promise<JobSearchResult>
+}

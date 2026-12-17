@@ -2,7 +2,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import { createHttpClient } from './infrastructure/http-client'
+import { createApiJobRepository } from './infrastructure/job-api-repository'
 import { App } from './presentation/App'
+import { createQueryClient } from './presentation/query-client'
 
 // 先等模擬 API 就緒再渲染，避免第一批請求在 Service Worker 啟動前送出；
 // 以動態載入把 MSW 拆成獨立的 chunk
@@ -14,8 +17,11 @@ if (!rootElement) {
   throw new Error('找不到 #root 元素')
 }
 
+const queryClient = createQueryClient()
+const jobRepository = createApiJobRepository(createHttpClient())
+
 createRoot(rootElement).render(
   <StrictMode>
-    <App />
+    <App queryClient={queryClient} jobRepository={jobRepository} />
   </StrictMode>,
 )
