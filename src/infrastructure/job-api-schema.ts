@@ -1,10 +1,10 @@
-// 職缺 API 回應的 Zod schema
+// 職缺 API 的 Zod schema：回應的職缺、新增與更新的請求內容
 import * as z from 'zod'
-import { JOB_TEXT_MAX_LENGTH, salaryRuleViolations, type JobDraft } from '../domain/job'
+import { jobDraftViolations, salaryRuleViolations, type JobDraft } from '../domain/job'
 
 const coordinatesSchema = z.object({ lat: z.number(), lng: z.number() })
 
-// 正整數與最低不高於最高由 domain 的規則檢查（checkSalaryRules）
+// 正整數與最低不高於最高由 domain 的規則檢查
 const salaryRangeSchema = z.object({ min: z.number(), max: z.number() })
 
 const employmentTypeSchema = z.enum(['fullTime', 'partTime'])
@@ -33,19 +33,15 @@ function checkSalaryRules(
 }
 
 /**
- * 新增、更新職缺的請求內容（識別碼與刊登時間由 API 產生）。
- * 字數上限只在寫入時檢查，不放進 jobSchema：否則已保存的職缺只要有一筆超過上限，
+ * 新增、更新職缺的請求內容（識別碼與刊登時間由 API 產生），須符合 domain 的職缺內容規則。
+ * 必填與字數上限只在寫入時檢查，不放進 jobSchema：否則已保存的職缺只要有一筆超過上限，
  * 整份資料就會被判為格式不符而還原成初始職缺。
  */
-export const jobDraftSchema = z
-  .object({
-    ...jobDraftShape,
-    title: z.string().max(JOB_TEXT_MAX_LENGTH.title),
-    companyName: z.string().max(JOB_TEXT_MAX_LENGTH.companyName),
-    address: z.string().max(JOB_TEXT_MAX_LENGTH.address),
-    description: z.string().max(JOB_TEXT_MAX_LENGTH.description),
-  })
-  .superRefine(checkSalaryRules)
+export const jobDraftSchema = z.object(jobDraftShape).superRefine((value, ctx) => {
+  for (const violation of jobDraftViolations(value)) {
+    ctx.addIssue({ code: 'custom', message: violation.rule, path: [violation.field] })
+  }
+})
 
 export const jobSchema = z
   .object({ id: z.string().min(1), ...jobDraftShape, postedAt: z.iso.datetime() })

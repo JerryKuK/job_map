@@ -4,14 +4,12 @@ import { useRef, useState, type ReactNode } from 'react'
 import type { LocationPickerProps, MapViewProps } from '../../application/map-view'
 import { useGoogleMapsAuthFailed } from './auth-failure'
 import {
-  FocusFollower,
-  FocusMarker,
+  CameraController,
+  ViewedLocationMarker,
   MyLocationMarker,
   PickerPin,
-  SearchAreaFitter,
   SearchRadiusCircle,
-  SelectedJobFollower,
-  type CameraIntent,
+  type CurrentView,
 } from './map-overlays'
 import { ClusteredJobMarkers } from './clustered-job-markers'
 
@@ -115,12 +113,13 @@ function GoogleMapContent({
   myLocation,
   radiusKm,
   markers,
-  selectedJob,
+  selectedJobId,
   onSelectJob,
   onUserMoveEnd,
-  focus,
+  viewedLocation,
+  camera,
 }: MapViewProps & { mapId: string }) {
-  const cameraIntentRef = useRef<CameraIntent>('searchArea')
+  const currentViewRef = useRef<CurrentView>('searchArea')
   return (
     <Map
       mapId={mapId}
@@ -137,7 +136,7 @@ function GoogleMapContent({
       className="h-full w-full"
       // dragend 只在使用者拖曳時觸發，fitBounds、panTo 等程式移動不會觸發
       onDragend={(event) => {
-        cameraIntentRef.current = 'user'
+        currentViewRef.current = 'userDragged'
         const mapCenter = event.map.getCenter()
         if (mapCenter) onUserMoveEnd(mapCenter.toJSON())
       }}
@@ -146,17 +145,18 @@ function GoogleMapContent({
       {myLocation && <MyLocationMarker location={myLocation} />}
       <ClusteredJobMarkers
         markers={markers}
-        selectedJobId={selectedJob?.jobId ?? null}
+        selectedJobId={selectedJobId}
         onSelectJob={onSelectJob}
       />
-      <SearchAreaFitter center={center} radiusKm={radiusKm} cameraIntentRef={cameraIntentRef} />
-      <SelectedJobFollower
+      {viewedLocation && <ViewedLocationMarker viewedLocation={viewedLocation} />}
+      <CameraController
+        camera={camera}
+        center={center}
+        radiusKm={radiusKm}
         markers={markers}
-        selectedJob={selectedJob}
-        cameraIntentRef={cameraIntentRef}
+        viewedLocation={viewedLocation}
+        currentViewRef={currentViewRef}
       />
-      {focus && <FocusMarker focus={focus} />}
-      <FocusFollower focus={focus ?? null} cameraIntentRef={cameraIntentRef} />
     </Map>
   )
 }

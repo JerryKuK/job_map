@@ -1,4 +1,5 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { listedTitles } from '../test/screen'
+import { fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { makeJob, northOfDefaultLocation } from '../test/job-fixtures'
 import { givenMockJobs } from '../test/mock-api'
@@ -12,13 +13,6 @@ function slider() {
 /** 拖動滑桿到指定公里數（jsdom 的 range input 只能以 change 事件模擬） */
 function setRadius(km: number) {
   fireEvent.change(slider(), { target: { value: String(km) } })
-}
-
-async function listedTitles(): Promise<string[]> {
-  const list = await screen.findByRole('list', { name: '職缺清單' })
-  return within(list)
-    .getAllByRole('listitem')
-    .map((item) => within(item).getByRole('heading').textContent ?? '')
 }
 
 describe('搜尋範圍滑桿', () => {

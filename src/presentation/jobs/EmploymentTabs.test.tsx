@@ -1,3 +1,4 @@
+import { listedTitles } from '../../test/screen'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
@@ -29,13 +30,6 @@ function givenMixedJobs() {
       employmentTypes: ['partTime'],
     }),
   ])
-}
-
-async function listedTitles() {
-  const list = await screen.findByRole('list', { name: '職缺清單' })
-  return within(list)
-    .getAllByRole('listitem')
-    .map((item) => within(item).getByRole('heading').textContent)
 }
 
 describe('僱用類型分頁', () => {

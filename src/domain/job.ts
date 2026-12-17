@@ -112,6 +112,41 @@ export function salaryRuleViolations(
   return violations
 }
 
+const JOB_TEXT_FIELDS: readonly JobTextField[] = ['title', 'companyName', 'address', 'description']
+
+/** 一份職缺內容不合規則之處 */
+export interface JobTextViolation {
+  readonly field: JobTextField
+  readonly rule: 'required' | 'tooLong'
+}
+
+export type JobDraftViolation =
+  JobTextViolation | { readonly field: 'salary'; readonly rule: SalaryRuleViolation }
+
+/** 檢查文字欄位：去掉頭尾空白後不可為空、不可超過字數上限。全部符合時回傳空陣列。 */
+export function jobTextViolations(texts: Pick<JobDraft, JobTextField>): JobTextViolation[] {
+  const violations: JobTextViolation[] = []
+  for (const field of JOB_TEXT_FIELDS) {
+    const text = texts[field]
+    if (text.trim() === '') violations.push({ field, rule: 'required' })
+    else if (text.length > JOB_TEXT_MAX_LENGTH[field]) violations.push({ field, rule: 'tooLong' })
+  }
+  return violations
+}
+
+/**
+ * 檢查刊登者填寫的職缺內容：文字欄位去掉頭尾空白後不可為空、不可超過字數上限，
+ * 僱用類型與薪資的組合須符合規則。全部符合時回傳空陣列。
+ * 只在寫入時檢查：讀回已保存的職缺不套用字數上限（見 ADR-0001）。
+ */
+export function jobDraftViolations(draft: JobDraft): JobDraftViolation[] {
+  const violations: JobDraftViolation[] = jobTextViolations(draft)
+  for (const rule of salaryRuleViolations(draft.employmentTypes, draft.salary)) {
+    violations.push({ field: 'salary', rule })
+  }
+  return violations
+}
+
 /** 職缺是否屬於指定的僱用類型 */
 export function hasEmploymentType(job: Job, type: EmploymentType): boolean {
   return job.employmentTypes.includes(type)

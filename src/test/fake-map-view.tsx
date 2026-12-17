@@ -1,46 +1,45 @@
 // 測試用的假地圖：把收到的輸入以可查詢的文字與按鈕呈現，取代真的 Google 地圖
 import { useState } from 'react'
-import type { JobSelection, MapViewProps } from '../application/map-view'
+import type { CameraMove, MapViewProps } from '../application/map-view'
 import { EMPLOYMENT_COMBINATION_LABELS } from '../presentation/employment-type-display'
+
+const latLng = ({ lat, lng }: { lat: number; lng: number }) => `${lat.toFixed(4)},${lng.toFixed(4)}`
 
 export function FakeMapView({
   center,
   myLocation,
   radiusKm,
   markers,
-  selectedJob,
+  selectedJobId,
   onSelectJob,
   onUserMoveEnd,
-  focus,
+  viewedLocation,
+  camera,
 }: MapViewProps) {
   const [dragTarget, setDragTarget] = useState('')
-  // 真的地圖每收到一個新的選取物件就移過去一次；這裡記下次數
-  const [moves, setMoves] = useState<{ last: JobSelection | null; count: number }>({
-    last: null,
-    count: 0,
-  })
-  if (selectedJob !== moves.last) {
-    setMoves({ last: selectedJob, count: moves.count + (selectedJob ? 1 : 0) })
+  // 與真的地圖一樣，每個移動指令只執行一次；這裡記下各種移動的次數
+  const [moves, setMoves] = useState({ last: null as CameraMove | null, searchArea: 0, job: 0 })
+  if (camera !== moves.last) {
+    setMoves({
+      last: camera,
+      searchArea: moves.searchArea + (camera.to === 'searchArea' ? 1 : 0),
+      job: moves.job + (camera.to === 'job' ? 1 : 0),
+    })
   }
-  const selected = markers.find((marker) => marker.id === selectedJob?.jobId)
+  const selected = markers.find((marker) => marker.id === selectedJobId)
   return (
     <div role="region" aria-label="假地圖">
+      <p>地圖中心 {latLng(center)}</p>
       <p>
-        地圖中心 {center.lat.toFixed(4)},{center.lng.toFixed(4)}
+        搜尋範圍圓 圓心 {latLng(center)} 半徑 {radiusKm} 公里
       </p>
-      <p>
-        搜尋範圍圓 圓心 {center.lat.toFixed(4)},{center.lng.toFixed(4)} 半徑 {radiusKm} 公里
-      </p>
-      {myLocation && (
-        <p>
-          我的位置標示 {myLocation.lat.toFixed(4)},{myLocation.lng.toFixed(4)}
-        </p>
-      )}
+      {myLocation && <p>我的位置標示 {latLng(myLocation)}</p>}
       <p>地圖移到 {selected ? selected.title : '（無）'}</p>
-      <p>移到選取的職缺 {moves.count} 次</p>
-      {focus && (
+      <p>移到搜尋範圍 {moves.searchArea} 次</p>
+      <p>移到選取的職缺 {moves.job} 次</p>
+      {viewedLocation && (
         <p>
-          地圖查看 {focus.label} {focus.location.lat.toFixed(4)},{focus.location.lng.toFixed(4)}
+          地圖查看 {viewedLocation.label} {latLng(viewedLocation.location)}
         </p>
       )}
       <ul aria-label="地圖標記">

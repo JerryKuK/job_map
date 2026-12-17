@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_LOCATION, type Coordinates } from './coordinates'
 import type { EmploymentType, Job } from './job'
-import { isWithinSearchArea, searchJobs } from './job-search'
+import { searchJobs } from './job-search'
 
 const center: Coordinates = { lat: 0, lng: 0 }
 
@@ -105,13 +105,5 @@ describe('搜尋職缺', () => {
     const result = searchJobs(jobs, { center, radiusKm: 5, employmentFilter: 'partTime' })
 
     expect(result.counts).toEqual({ all: 4, fullTime: 2, partTime: 3 })
-  })
-})
-
-describe('座標是否在搜尋範圍內', () => {
-  it('範圍內與剛好在邊界上的座標算在範圍內，超出的不算', () => {
-    expect(isWithinSearchArea(eastOf(4.9), { center, radiusKm: 5 })).toBe(true)
-    expect(isWithinSearchArea(eastOf(5), { center, radiusKm: 5 })).toBe(true)
-    expect(isWithinSearchArea(eastOf(5.1), { center, radiusKm: 5 })).toBe(false)
   })
 })

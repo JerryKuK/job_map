@@ -1,13 +1,13 @@
-import { Fragment, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { Fragment, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { EMPLOYMENT_TYPES, SALARY_KIND_OF, type JobDraft, type SalaryKind } from '../../domain/job'
 import { AddressSearchBox } from '../address/AddressSearchBox'
 import { useBrowserServices } from '../browser-services'
 import { EMPLOYMENT_TYPE_LABELS, SALARY_KIND_LABELS } from '../employment-type-display'
-import { useFocusTrap } from '../shared/use-focus-trap'
+import { ModalDialog } from '../shared/ModalDialog'
 import {
   EMPTY_JOB_FORM_VALUES,
   jobFormValuesFrom,
+  SALARY_FIELDS,
   validateJobForm,
   type JobFormErrors,
   type JobFormField,
@@ -72,8 +72,6 @@ export function JobFormDialog({
   const fieldId = (field: JobFormField) => `${id}-field-${field}`
   const errorId = (field: JobFormField) => `${id}-field-${field}-error`
   const text = MODE_TEXT[mode]
-  const dialogRef = useRef<HTMLDivElement>(null)
-  useFocusTrap(dialogRef)
 
   const [values, setValues] = useState<JobFormValues>(() =>
     initialJob ? jobFormValuesFrom(initialJob) : EMPTY_JOB_FORM_VALUES,
@@ -119,10 +117,7 @@ export function JobFormDialog({
   function salaryRange(kind: SalaryKind): ReactNode {
     const label = SALARY_KIND_LABELS[kind]
     const unit = SALARY_UNITS[kind]
-    const fields =
-      kind === 'monthly'
-        ? (['monthlyMin', 'monthlyMax'] as const)
-        : (['hourlyMin', 'hourlyMax'] as const)
+    const fields = [SALARY_FIELDS[kind].min, SALARY_FIELDS[kind].max]
     return (
       <fieldset className="rounded-lg border border-slate-200 p-3">
         <legend className="px-1 text-sm font-medium">
@@ -152,122 +147,118 @@ export function JobFormDialog({
     )
   }
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex bg-white md:items-center md:justify-center md:bg-slate-900/40 md:p-4">
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={headingId}
-        className="flex h-full w-full flex-col bg-white md:h-auto md:max-h-full md:max-w-2xl md:rounded-xl md:shadow-xl"
-      >
-        <header className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
-          <h2 id={headingId} className="text-lg font-bold text-slate-900">
-            {text.title}
-          </h2>
+  return (
+    // 刻意不給 onEscape：按 Esc 不關閉，避免誤觸丟掉已輸入的內容，只能按「關閉」或「取消」離開
+    <ModalDialog
+      layout="fullScreenOnMobile"
+      labelledBy={headingId}
+      className="flex h-full w-full flex-col bg-white md:h-auto md:max-h-full md:max-w-2xl md:rounded-xl md:shadow-xl"
+    >
+      <header className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+        <h2 id={headingId} className="text-lg font-bold text-slate-900">
+          {text.title}
+        </h2>
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100"
+        >
+          關閉
+        </button>
+      </header>
+
+      <form noValidate onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-sm text-slate-800">
+          {textField('title', '職稱')}
+          {textField('companyName', '公司名稱')}
+
+          <fieldset {...describe('employmentTypes')}>
+            <legend className="mb-1 text-sm font-medium">僱用類型（可複選）</legend>
+            <div className="flex gap-4">
+              {EMPLOYMENT_TYPES.map((type) => (
+                <label key={type} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={values[type]}
+                    onChange={(event) => update({ [type]: event.target.checked })}
+                    className="size-4 accent-emerald-600"
+                  />
+                  {EMPLOYMENT_TYPE_LABELS[type]}
+                </label>
+              ))}
+            </div>
+            <FieldError id={errorId('employmentTypes')} message={errors.employmentTypes} />
+          </fieldset>
+
+          {EMPLOYMENT_TYPES.map(
+            (type) =>
+              values[type] && <Fragment key={type}>{salaryRange(SALARY_KIND_OF[type])}</Fragment>,
+          )}
+
+          <div>
+            <AddressSearchBox
+              label="地址"
+              placeholder="輸入地址並從建議中選取"
+              defaultValue={values.address}
+              onSelect={({ address, location }) => update({ address, location })}
+              // 選取後又改了文字：先前選的地址與座標失效，需重新選取
+              onTextChange={() => update({ address: '', location: null })}
+              invalid={Boolean(errors.address)}
+              describedBy={errors.address ? errorId('address') : undefined}
+              missingApiKeyMessage="未設定 Google Maps 金鑰，無法搜尋地址，因此無法新增或更改職缺地點。"
+            />
+            <FieldError id={errorId('address')} message={errors.address} />
+            {values.location && (
+              <div className="mt-2">
+                <p className="mb-1 text-xs text-slate-500">可拖動圖釘微調職缺位置</p>
+                <div className="h-56 overflow-hidden rounded-lg border border-slate-200">
+                  <LocationPicker
+                    location={values.location}
+                    onLocationChange={(location) => update({ location })}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor={fieldId('description')} className="mb-1 block text-sm font-medium">
+              描述
+            </label>
+            <textarea
+              id={fieldId('description')}
+              rows={4}
+              value={values.description}
+              onChange={(event) => update({ description: event.target.value })}
+              className={inputClass(Boolean(errors.description))}
+              {...describe('description')}
+            />
+            <FieldError id={errorId('description')} message={errors.description} />
+          </div>
+        </div>
+
+        <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 px-5 py-4">
+          {submitError && (
+            <p role="alert" className="mr-auto text-sm text-red-700">
+              {submitError}
+            </p>
+          )}
           <button
             type="button"
             onClick={onClose}
-            className="rounded px-2 py-1 text-sm text-slate-500 hover:bg-slate-100"
+            className="rounded-md px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100"
           >
-            關閉
+            取消
           </button>
-        </header>
-
-        <form noValidate onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-sm text-slate-800">
-            {textField('title', '職稱')}
-            {textField('companyName', '公司名稱')}
-
-            <fieldset {...describe('employmentTypes')}>
-              <legend className="mb-1 text-sm font-medium">僱用類型（可複選）</legend>
-              <div className="flex gap-4">
-                {EMPLOYMENT_TYPES.map((type) => (
-                  <label key={type} className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={values[type]}
-                      onChange={(event) => update({ [type]: event.target.checked })}
-                      className="size-4 accent-emerald-600"
-                    />
-                    {EMPLOYMENT_TYPE_LABELS[type]}
-                  </label>
-                ))}
-              </div>
-              <FieldError id={errorId('employmentTypes')} message={errors.employmentTypes} />
-            </fieldset>
-
-            {EMPLOYMENT_TYPES.map(
-              (type) =>
-                values[type] && <Fragment key={type}>{salaryRange(SALARY_KIND_OF[type])}</Fragment>,
-            )}
-
-            <div>
-              <AddressSearchBox
-                label="地址"
-                placeholder="輸入地址並從建議中選取"
-                defaultValue={values.address}
-                onSelect={({ address, location }) => update({ address, location })}
-                // 選取後又改了文字：先前選的地址與座標失效，需重新選取
-                onTextChange={() => update({ address: '', location: null })}
-                invalid={Boolean(errors.address)}
-                describedBy={errors.address ? errorId('address') : undefined}
-                missingApiKeyMessage="未設定 Google Maps 金鑰，無法搜尋地址，因此無法新增或更改職缺地點。"
-              />
-              <FieldError id={errorId('address')} message={errors.address} />
-              {values.location && (
-                <div className="mt-2">
-                  <p className="mb-1 text-xs text-slate-500">可拖動圖釘微調職缺位置</p>
-                  <div className="h-56 overflow-hidden rounded-lg border border-slate-200">
-                    <LocationPicker
-                      location={values.location}
-                      onLocationChange={(location) => update({ location })}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor={fieldId('description')} className="mb-1 block text-sm font-medium">
-                描述
-              </label>
-              <textarea
-                id={fieldId('description')}
-                rows={4}
-                value={values.description}
-                onChange={(event) => update({ description: event.target.value })}
-                className={inputClass(Boolean(errors.description))}
-                {...describe('description')}
-              />
-              <FieldError id={errorId('description')} message={errors.description} />
-            </div>
-          </div>
-
-          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 px-5 py-4">
-            {submitError && (
-              <p role="alert" className="mr-auto text-sm text-red-700">
-                {submitError}
-              </p>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-md px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100"
-            >
-              取消
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="rounded-md bg-emerald-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
-            >
-              {submitting ? text.submitting : text.submit}
-            </button>
-          </footer>
-        </form>
-      </div>
-    </div>,
-    document.body,
+          <button
+            type="submit"
+            disabled={submitting}
+            className="rounded-md bg-emerald-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          >
+            {submitting ? text.submitting : text.submit}
+          </button>
+        </footer>
+      </form>
+    </ModalDialog>
   )
 }

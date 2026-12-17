@@ -1,4 +1,5 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { listedTitles } from '../test/screen'
+import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { givenStoredSearchPreferences } from '../test/browser-storage'
@@ -22,13 +23,6 @@ function givenJobs() {
       employmentTypes: ['partTime'],
     }),
   ])
-}
-
-async function listedTitles() {
-  const list = await screen.findByRole('list', { name: '職缺清單' })
-  return within(list)
-    .getAllByRole('listitem')
-    .map((item) => within(item).getByRole('heading').textContent)
 }
 
 describe('搜尋偏好保存在瀏覽器中', () => {

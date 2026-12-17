@@ -1,15 +1,16 @@
-// 職缺表單（新增、編輯共用）的欄位值與 Zod 驗證；薪資與僱用類型的規則一律由 domain 提供
+// 職缺表單（新增、編輯共用）的欄位值與 Zod 驗證；職缺內容的規則一律由 domain 提供
 import * as z from 'zod'
 import type { Coordinates } from '../../domain/coordinates'
 import {
   isValidSalaryAmount,
   JOB_TEXT_MAX_LENGTH,
+  jobTextViolations,
   SALARY_KIND_OF,
   salaryRangeViolation,
-  salaryRuleViolations,
   type EmploymentType,
   type JobDraft,
   type JobTextField,
+  type Salary,
   type SalaryKind,
   type SalaryRange,
 } from '../../domain/job'
@@ -81,7 +82,8 @@ function employmentTypesOf(values: Pick<JobFormValues, 'fullTime' | 'partTime'>)
 
 type SalaryField = 'monthlyMin' | 'monthlyMax' | 'hourlyMin' | 'hourlyMax'
 
-const SALARY_FIELDS: Record<SalaryKind, { min: SalaryField; max: SalaryField }> = {
+/** 每種薪資對應的最低、最高兩格欄位 */
+export const SALARY_FIELDS: Record<SalaryKind, { min: SalaryField; max: SalaryField }> = {
   monthly: { min: 'monthlyMin', max: 'monthlyMax' },
   hourly: { min: 'hourlyMin', max: 'hourlyMax' },
 }
@@ -98,38 +100,62 @@ const JOB_TEXT_LABELS: Record<JobTextField, string> = {
   description: '描述',
 }
 
-/** 必填且不超過字數上限的文字欄位（頭尾空白不計）；上限與 API 相同，由 domain 提供 */
-const requiredText = (field: JobTextField, requiredMessage: string) =>
-  z
-    .string()
-    .trim()
-    .min(1, requiredMessage)
-    .max(
-      JOB_TEXT_MAX_LENGTH[field],
-      `${JOB_TEXT_LABELS[field]}最多 ${JOB_TEXT_MAX_LENGTH[field]} 個字`,
-    )
+const REQUIRED_MESSAGES: Record<JobTextField, string> = {
+  title: '請填寫職稱',
+  companyName: '請填寫公司名稱',
+  address: '請輸入地址並從建議中選取',
+  description: '請填寫描述',
+}
+
+/** 表單送出時存進職缺的文字：去掉頭尾空白 */
+const textOf = (values: JobFormValues, field: JobTextField) => values[field].trim()
+
+/** 依勾選的僱用類型取出要送出的薪資；未勾選的那組不保留 */
+const salaryOf = (values: JobFormValues): Salary =>
+  Object.fromEntries(
+    employmentTypesOf(values).map((type) => [
+      SALARY_KIND_OF[type],
+      salaryRangeOf(values, SALARY_KIND_OF[type]),
+    ]),
+  )
 
 const jobFormSchema = z
   .object({
-    title: requiredText('title', '請填寫職稱'),
-    companyName: requiredText('companyName', '請填寫公司名稱'),
+    title: z.string(),
+    companyName: z.string(),
     fullTime: z.boolean(),
     partTime: z.boolean(),
     monthlyMin: z.string(),
     monthlyMax: z.string(),
     hourlyMin: z.string(),
     hourlyMax: z.string(),
-    address: requiredText('address', '請輸入地址並從建議中選取'),
+    address: z.string(),
     location: z.object({ lat: z.number(), lng: z.number() }).nullable(),
-    description: requiredText('description', '請填寫描述'),
+    description: z.string(),
   })
-  // 欄位都是字串與布林，不會有型別錯誤，所以這裡的跨欄位檢查一定會執行
+  // 欄位都是字串與布林，不會有型別錯誤，所以這裡的檢查一定會執行
   .superRefine((values, ctx) => {
     const fail = (field: JobFormField, message: string) =>
       ctx.addIssue({ code: 'custom', message, path: [field] })
 
-    const types = employmentTypesOf(values)
-    if (salaryRuleViolations(types, {}).includes('noEmploymentType')) {
+    // 文字欄位照 domain 的規則
+    const texts = {
+      title: textOf(values, 'title'),
+      companyName: textOf(values, 'companyName'),
+      address: textOf(values, 'address'),
+      description: textOf(values, 'description'),
+    }
+    for (const { field, rule } of jobTextViolations(texts)) {
+      fail(
+        field,
+        rule === 'required'
+          ? REQUIRED_MESSAGES[field]
+          : `${JOB_TEXT_LABELS[field]}最多 ${JOB_TEXT_MAX_LENGTH[field]} 個字`,
+      )
+    }
+
+    // 僱用類型與薪資照 domain 的薪資規則（salaryRuleViolations），但逐格檢查，才能指出是哪一格
+    if (employmentTypesOf(values).length === 0) {
       fail('employmentTypes', '請至少勾選一種僱用類型')
     }
 
@@ -155,25 +181,19 @@ const jobFormSchema = z
       }
     }
 
-    if (values.address.trim() !== '' && values.location === null) {
+    if (textOf(values, 'address') !== '' && values.location === null) {
       fail('address', '請輸入地址並從建議中選取')
     }
   })
   .transform((values): JobDraft => ({
-    title: values.title.trim(),
-    companyName: values.companyName.trim(),
+    title: textOf(values, 'title'),
+    companyName: textOf(values, 'companyName'),
     employmentTypes: employmentTypesOf(values),
-    // 未勾選的僱用類型不保留薪資
-    salary: Object.fromEntries(
-      employmentTypesOf(values).map((type) => [
-        SALARY_KIND_OF[type],
-        salaryRangeOf(values, SALARY_KIND_OF[type]),
-      ]),
-    ),
-    address: values.address.trim(),
+    salary: salaryOf(values),
+    address: textOf(values, 'address'),
     // superRefine 已確認選取過地址，此時一定有座標
     location: values.location as Coordinates,
-    description: values.description.trim(),
+    description: textOf(values, 'description'),
   }))
 
 export type JobFormValidation =

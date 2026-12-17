@@ -1,3 +1,4 @@
+import { listedTitles } from '../test/screen'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
@@ -5,13 +6,6 @@ import { givenStoredJobs, givenStoredSearchPreferences } from '../test/browser-s
 import { makeJob, northOfDefaultLocation } from '../test/job-fixtures'
 import { givenMockJobs, givenWriteFailure } from '../test/mock-api'
 import { renderApp } from '../test/render-app'
-
-async function listedTitles() {
-  const list = await screen.findByRole('list', { name: '職缺清單' })
-  return within(list)
-    .getAllByRole('listitem')
-    .map((item) => within(item).getByRole('heading').textContent)
-}
 
 /** 搜尋範圍 30 公里涵蓋全部初始資料（散布在台北車站 15 公里內），「全部」分頁筆數即為職缺總數 */
 function givenWholeAreaSearch() {
@@ -80,6 +74,20 @@ describe('重設資料', () => {
       makeJob({ id: 'u1', title: '使用者留下的職缺', location: northOfDefaultLocation(1) }),
     ])
   }
+
+  it('確認框開著時按 Esc 只關確認框，測試面板仍開著；再按一次才關面板', async () => {
+    givenOnlyUserJobs()
+    renderApp()
+    await listedTitles()
+
+    const { user } = await startReset()
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '測試面板' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: '測試面板' })).not.toBeInTheDocument()
+  })
 
   it('確認框說明重設無法復原，取消時職缺不變', async () => {
     givenOnlyUserJobs()

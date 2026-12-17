@@ -1,3 +1,4 @@
+import { listedTitles } from '../../test/screen'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
@@ -121,16 +122,45 @@ describe('職缺詳情', () => {
   })
 })
 
+describe('按 Esc', () => {
+  it('詳情開著時按 Esc 關閉詳情', async () => {
+    givenMockJobs([storeManager])
+    renderApp()
+
+    const { user } = await openDetail('門市店長')
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('刪除確認框開著時按 Esc 只關確認框，詳情仍開著；再按一次才關詳情', async () => {
+    givenMockJobs([storeManager])
+    renderApp()
+
+    const { user, detail } = await openDetail('門市店長')
+    await user.click(within(detail).getByRole('button', { name: '刪除' }))
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '門市店長' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('在詳情中開啟編輯表單後按 Esc，表單不關閉（避免誤觸丟掉輸入）', async () => {
+    givenMockJobs([storeManager])
+    renderApp()
+
+    const { user, detail } = await openDetail('門市店長')
+    await user.click(within(detail).getByRole('button', { name: '編輯' }))
+    await user.keyboard('{Escape}')
+
+    expect(screen.getByRole('dialog', { name: '編輯職缺' })).toBeInTheDocument()
+  })
+})
+
 describe('刪除職缺', () => {
   const barista = makeJob({ id: 'c', title: '咖啡師', location: northOfDefaultLocation(2) })
-
-  /** 列出清單上目前的職稱 */
-  function listedTitles() {
-    const list = screen.getByRole('list', { name: '職缺清單' })
-    return within(list)
-      .getAllByRole('listitem')
-      .map((item) => within(item).getByRole('heading').textContent)
-  }
 
   it('焦點鎖在確認框內：Tab 不會移到後面的詳情或背景', async () => {
     givenMockJobs([storeManager])
@@ -154,7 +184,7 @@ describe('刪除職缺', () => {
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: '門市店長' })).toBeInTheDocument()
-    expect(listedTitles()).toEqual(['門市店長', '咖啡師'])
+    expect(await listedTitles()).toEqual(['門市店長', '咖啡師'])
   })
 
   it('確認刪除後關閉詳情，重新查詢的清單不再有這筆職缺', async () => {
@@ -167,7 +197,7 @@ describe('刪除職缺', () => {
     await user.click(within(confirm).getByRole('button', { name: '確定刪除' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(listedTitles()).toEqual(['咖啡師'])
+    expect(await listedTitles()).toEqual(['咖啡師'])
   })
 
   it('刪除的職缺已不存在時顯示錯誤訊息', async () => {
@@ -201,7 +231,7 @@ describe('刪除職缺', () => {
     await user.click(within(confirm).getByRole('button', { name: '確定刪除' }))
 
     expect(await within(detail).findByText(`刪除失敗：${message}`)).toBeInTheDocument()
-    expect(listedTitles()).toEqual(['門市店長', '咖啡師'])
+    expect(await listedTitles()).toEqual(['門市店長', '咖啡師'])
 
     givenWriteFailure('normal')
     await user.click(within(detail).getByRole('button', { name: '刪除' }))
@@ -210,6 +240,6 @@ describe('刪除職缺', () => {
     )
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(listedTitles()).toEqual(['咖啡師'])
+    expect(await listedTitles()).toEqual(['咖啡師'])
   })
 })

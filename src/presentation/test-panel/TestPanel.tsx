@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { useEscapeKey } from '../shared/use-escape-key'
+import { useModalLayer } from '../shared/use-modal-layer'
 import { FailureSettingsSection } from './FailureSettingsSection'
 import { ResetDataSection } from './ResetDataSection'
 
@@ -26,18 +26,21 @@ function GearIcon() {
  * 畫面角落的齒輪按鈕與測試面板，所有人都看得到。
  * 面板不遮住畫面（非強制回應），方便一邊調整設定一邊觀察結果，所以不鎖定焦點；按 Esc 關閉。
  */
-export function TestPanel() {
+interface TestPanelProps {
+  /** 「重設資料」成功後呼叫 */
+  readonly onJobsReset: () => void
+}
+
+export function TestPanel({ onJobsReset }: TestPanelProps) {
   const [isOpen, setIsOpen] = useState(false)
-  // 子區塊的確認框開著時，Esc 交給確認框處理
-  const [isConfirming, setIsConfirming] = useState(false)
   const titleId = useId()
 
   function toggle() {
     setIsOpen((open) => !open)
-    setIsConfirming(false)
   }
 
-  useEscapeKey(() => setIsOpen(false), isOpen && !isConfirming)
+  // 不鎖定焦點；子區塊的確認框開在上面時，Esc 自動交給確認框
+  useModalLayer({ open: isOpen, onEscape: () => setIsOpen(false) })
 
   return (
     // 手機版放地圖左上角（右上是縮放控制項、下方是底部清單面板），面板往下展開；
@@ -63,7 +66,7 @@ export function TestPanel() {
           </header>
           <div className="space-y-5 p-4">
             <FailureSettingsSection />
-            <ResetDataSection onConfirmingChange={setIsConfirming} />
+            <ResetDataSection onJobsReset={onJobsReset} />
           </div>
         </div>
       )}

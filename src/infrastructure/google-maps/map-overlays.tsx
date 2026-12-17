@@ -1,4 +1,4 @@
-// 地圖上的搜尋範圍圓、我的位置標示，以及依搜尋中心、選取職缺移動地圖的元件（須放在 <Map> 內）
+// 地圖上的搜尋範圍圓、我的位置標示、「前往查看」圖釘，以及依 camera 指令移動地圖的元件（須放在 <Map> 內）
 import {
   AdvancedMarker,
   AdvancedMarkerAnchorPoint,
@@ -7,17 +7,40 @@ import {
   useMap,
 } from '@vis.gl/react-google-maps'
 import { useEffect, useRef, type RefObject } from 'react'
-import type { JobMarker, JobSelection, MapFocus } from '../../application/map-view'
+import type { CameraMove, JobMarker, ViewedLocation } from '../../application/map-view'
 import type { Coordinates } from '../../domain/coordinates'
 
 /**
- * 地圖目前的視野是誰決定的：搜尋範圍（SearchAreaFitter）、選取或前往查看的目標，或使用者拖曳。
+ * 地圖目前的視野是怎麼來的：縮放到搜尋範圍、移到某個點（選取的職缺或查看的位置），或使用者拖曳。
  * 容器尺寸改變時，只有視野仍是搜尋範圍才重新縮放，避免把使用者正在看的標記或位置移走。
  */
-export type CameraIntent = 'searchArea' | 'target' | 'user'
+export type CurrentView = 'searchArea' | 'point' | 'userDragged'
 
 /** 選取職缺時至少拉近到這個縮放等級，讓聚合拆開、看得到該標記 */
 const SELECTED_JOB_MIN_ZOOM = 17
+
+/**
+ * camera 指令要地圖去哪：搜尋範圍，或某個點與至少的縮放等級。
+ * 移到職缺時標記可能還沒出現（例如切到「全部」分頁後才查到），此時為 null，等它出現再移。
+ */
+function destinationOf(
+  camera: CameraMove,
+  markers: readonly JobMarker[],
+  viewedLocation: ViewedLocation | null,
+): 'searchArea' | { readonly location: Coordinates; readonly minZoom: number } | null {
+  switch (camera.to) {
+    case 'searchArea':
+      return 'searchArea'
+    case 'job': {
+      const location = markers.find((marker) => marker.id === camera.jobId)?.location
+      return location ? { location, minZoom: SELECTED_JOB_MIN_ZOOM } : null
+    }
+    case 'viewedLocation':
+      return viewedLocation
+        ? { location: viewedLocation.location, minZoom: SELECTED_JOB_MIN_ZOOM - 2 }
+        : null
+  }
+}
 
 export function SearchRadiusCircle({
   center,
@@ -71,36 +94,62 @@ export function MyLocationMarker({ location }: { location: Coordinates }) {
 /** 緯度 1 度的長度（公里，近似值） */
 const KM_PER_LAT_DEGREE = 111.32
 
+/** 以搜尋中心為中心、剛好容納搜尋範圍圓的外接矩形；以它 fitBounds 後地圖中心即為搜尋中心 */
+function searchAreaBounds({ lat, lng }: Coordinates, radiusKm: number) {
+  const latDelta = radiusKm / KM_PER_LAT_DEGREE
+  const lngDelta = radiusKm / (KM_PER_LAT_DEGREE * Math.cos((lat * Math.PI) / 180))
+  return {
+    north: lat + latDelta,
+    south: lat - latDelta,
+    east: lng + lngDelta,
+    west: lng - lngDelta,
+  }
+}
+
 /**
- * 搜尋中心或搜尋範圍改變時，讓地圖以搜尋中心為中心並縮放到剛好容納整個搜尋範圍圓。
- * 外接矩形以搜尋中心為中心對稱，fitBounds 後地圖中心即為搜尋中心。
- * 以物件是否換新判斷搜尋中心有沒有改變：座標相同但重新指定（「回到我的位置」）也要移回來。
- * 地圖容器尺寸改變（手機面板展開／收合、跨斷點）時，若視野仍是搜尋範圍就重新縮放。
+ * 依 camera 指令移動地圖，每個指令（seq）只執行一次：
+ * - searchArea：縮放到剛好容納搜尋範圍圓
+ * - job：移到該職缺的標記並拉近；下指令時標記可能還沒出現（例如切到「全部」分頁後才查到），等它出現再移
+ * - viewedLocation：移到「前往查看」的位置並拉近
+ * 地圖容器尺寸改變（手機面板展開／收合、跨斷點）時，若視野仍是搜尋範圍就重新縮放；
+ * 視野是選取的職缺、查看的位置或使用者拖曳的結果時不動，避免把使用者正在看的東西移走。
  */
-export function SearchAreaFitter({
+export function CameraController({
+  camera,
   center,
   radiusKm,
-  cameraIntentRef,
+  markers,
+  viewedLocation,
+  currentViewRef,
 }: {
+  camera: CameraMove
   center: Coordinates
   radiusKm: number
-  cameraIntentRef: RefObject<CameraIntent>
+  markers: readonly JobMarker[]
+  viewedLocation: ViewedLocation | null
+  currentViewRef: RefObject<CurrentView>
 }) {
   const map = useMap()
+  const destination = destinationOf(camera, markers, viewedLocation)
+  // 已執行過的指令；查詢結果更新等其他原因讓 effect 重跑時不再移動
+  const executed = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (!map || executed.current === camera.seq) return
+    if (!destination) return
+    if (destination === 'searchArea') {
+      currentViewRef.current = 'searchArea'
+      map.fitBounds(searchAreaBounds(center, radiusKm), 0)
+    } else {
+      currentViewRef.current = 'point'
+      map.panTo(destination.location)
+      if ((map.getZoom() ?? 0) < destination.minZoom) map.setZoom(destination.minZoom)
+    }
+    executed.current = camera.seq
+  }, [map, camera.seq, destination, center, radiusKm, currentViewRef])
+
   useEffect(() => {
     if (!map) return
-    const { lat, lng } = center
-    const latDelta = radiusKm / KM_PER_LAT_DEGREE
-    const lngDelta = radiusKm / (KM_PER_LAT_DEGREE * Math.cos((lat * Math.PI) / 180))
-    const bounds = {
-      north: lat + latDelta,
-      south: lat - latDelta,
-      east: lng + lngDelta,
-      west: lng - lngDelta,
-    }
-    cameraIntentRef.current = 'searchArea'
-    map.fitBounds(bounds, 0)
-
     const container = map.getDiv()
     let size = `${container.clientWidth}x${container.clientHeight}`
     let frame = 0
@@ -108,72 +157,27 @@ export function SearchAreaFitter({
       const nextSize = `${container.clientWidth}x${container.clientHeight}`
       if (nextSize === size) return
       size = nextSize
-      if (cameraIntentRef.current !== 'searchArea') return
+      if (currentViewRef.current !== 'searchArea') return
       // 等這一輪版面變動結束再縮放，連續變動（例如拖動視窗）只縮放一次
       cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => map.fitBounds(bounds, 0))
+      frame = requestAnimationFrame(() => map.fitBounds(searchAreaBounds(center, radiusKm), 0))
     })
     observer.observe(container)
     return () => {
       observer.disconnect()
       cancelAnimationFrame(frame)
     }
-  }, [map, center, radiusKm, cameraIntentRef])
-  return null
-}
-
-/**
- * 每次選取（新的 selection 物件）就把地圖移到該標記一次，即使是同一筆。
- * 選取時標記可能還沒出現（例如切到「全部」分頁後才查到），等標記出現後再移過去。
- */
-export function SelectedJobFollower({
-  markers,
-  selectedJob,
-  cameraIntentRef,
-}: {
-  markers: readonly JobMarker[]
-  selectedJob: JobSelection | null
-  cameraIntentRef: RefObject<CameraIntent>
-}) {
-  const map = useMap()
-  const target = markers.find((marker) => marker.id === selectedJob?.jobId)?.location
-  // 已經移過去的那次選取；清單重新查詢等其他原因讓 effect 重跑時不再移動
-  const followed = useRef<JobSelection | null>(null)
-  useEffect(() => {
-    if (!map || !selectedJob || !target || followed.current === selectedJob) return
-    followed.current = selectedJob
-    cameraIntentRef.current = 'target'
-    map.panTo(target)
-    if ((map.getZoom() ?? 0) < SELECTED_JOB_MIN_ZOOM) map.setZoom(SELECTED_JOB_MIN_ZOOM)
-  }, [map, selectedJob, target, cameraIntentRef])
+  }, [map, center, radiusKm, currentViewRef])
   return null
 }
 
 /** 「前往查看」的位置：以深色圖釘標示（可能在搜尋範圍外，不屬於清單中的職缺標記） */
-export function FocusMarker({ focus }: { focus: MapFocus }) {
+export function ViewedLocationMarker({ viewedLocation }: { viewedLocation: ViewedLocation }) {
   return (
-    <AdvancedMarker position={focus.location} title={focus.label} zIndex={2000}>
+    <AdvancedMarker position={viewedLocation.location} title={viewedLocation.label} zIndex={2000}>
       <Pin background="#0f172a" borderColor="#ffffff" glyphColor="#ffffff" />
     </AdvancedMarker>
   )
-}
-
-/** 「前往查看」時把地圖移到該位置並拉近；以物件是否換新判斷，不改變搜尋中心與搜尋範圍圓 */
-export function FocusFollower({
-  focus,
-  cameraIntentRef,
-}: {
-  focus: MapFocus | null
-  cameraIntentRef: RefObject<CameraIntent>
-}) {
-  const map = useMap()
-  useEffect(() => {
-    if (!map || !focus) return
-    cameraIntentRef.current = 'target'
-    map.panTo(focus.location)
-    if ((map.getZoom() ?? 0) < SELECTED_JOB_MIN_ZOOM - 2) map.setZoom(SELECTED_JOB_MIN_ZOOM - 2)
-  }, [map, focus, cameraIntentRef])
-  return null
 }
 
 /**

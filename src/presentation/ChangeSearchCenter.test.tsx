@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { listedTitles, fakeMap } from '../test/screen'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import {
@@ -6,22 +7,11 @@ import {
   missingApiKeyAddressSearch,
   TAIPEI_101_ADDRESS,
 } from '../test/fake-address-search'
-import { failed, fakeGeolocation, located } from '../test/fake-geolocation'
+import { failed, fakeGeolocation, located, slowGeolocation } from '../test/fake-geolocation'
 import { dragFakeMapTo } from '../test/fake-map-actions'
 import { makeJob, northOf, northOfDefaultLocation, TAIPEI_101 } from '../test/job-fixtures'
 import { givenMockJobs } from '../test/mock-api'
 import { renderApp } from '../test/render-app'
-
-async function listedTitles(): Promise<string[]> {
-  const list = await screen.findByRole('list', { name: '職缺清單' })
-  return within(list)
-    .getAllByRole('listitem')
-    .map((item) => within(item).getByRole('heading').textContent ?? '')
-}
-
-function fakeMap() {
-  return screen.getByRole('region', { name: '假地圖' })
-}
 
 /** 我的位置在台北車站；台北 101 旁另有一筆職缺（相距約 5.2 公里，預設搜尋範圍外） */
 const jobsNearBoth = () =>
@@ -222,6 +212,32 @@ describe('四種搜尋中心來源之間的切換', () => {
       await within(fakeMap()).findByText('搜尋範圍圓 圓心 25.0330,121.5654 半徑 3 公里'),
     ).toBeInTheDocument()
     expect(screen.getByText('我的位置周邊 3 公里內的職缺')).toBeInTheDocument()
+    await waitFor(async () => expect(await listedTitles()).toEqual(['101 旁的職缺']))
+  })
+})
+
+describe('定位還沒有結果時', () => {
+  it('暫以預設位置查詢，標題說明正在定位', async () => {
+    jobsNearBoth()
+    renderApp({ geolocation: slowGeolocation().service })
+
+    expect(await listedTitles()).toEqual(['台北車站旁的職缺'])
+    expect(screen.getByText('定位中，暫以台北車站周邊 5 公里內的職缺')).toBeInTheDocument()
+    expect(within(fakeMap()).getByText('地圖中心 25.0478,121.5170')).toBeInTheDocument()
+  })
+
+  it('先選了地址，晚到的定位結果不會把搜尋中心換回我的位置', async () => {
+    jobsNearBoth()
+    const geolocation = slowGeolocation()
+    renderApp({ geolocation: geolocation.service })
+    const user = userEvent.setup()
+    await listedTitles()
+
+    await selectAddress(user, '101', /台北 101/)
+    await act(async () => geolocation.resolve(located(northOfDefaultLocation(1))))
+
+    expect(within(fakeMap()).getByText('地圖中心 25.0330,121.5654')).toBeInTheDocument()
+    expect(screen.getByText('台北市信義區信義路五段7號周邊 5 公里內的職缺')).toBeInTheDocument()
     await waitFor(async () => expect(await listedTitles()).toEqual(['101 旁的職缺']))
   })
 })

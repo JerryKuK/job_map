@@ -1,21 +1,12 @@
+import { listedTitles, fakeMap, fakeMapSearchAreaFits } from '../test/screen'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { failed, fakeGeolocation, located } from '../test/fake-geolocation'
+import { dragFakeMapTo } from '../test/fake-map-actions'
 import { makeJob, northOf, northOfDefaultLocation, TAIPEI_101 } from '../test/job-fixtures'
 import { givenMockJobs } from '../test/mock-api'
 import { renderApp } from '../test/render-app'
-
-async function listedTitles(): Promise<string[]> {
-  const list = await screen.findByRole('list', { name: '職缺清單' })
-  return within(list)
-    .getAllByRole('listitem')
-    .map((item) => within(item).getByRole('heading').textContent ?? '')
-}
-
-function fakeMap() {
-  return screen.getByRole('region', { name: '假地圖' })
-}
 
 const jobsNearBoth = () =>
   givenMockJobs([
@@ -79,6 +70,20 @@ describe('我的位置', () => {
     expect(within(fakeMap()).getByText('我的位置標示 25.0330,121.5654')).toBeInTheDocument()
     expect(screen.queryByRole('status', { name: '預設位置提示' })).not.toBeInTheDocument()
     await waitFor(async () => expect(await listedTitles()).toEqual(['101 旁的職缺']))
+  })
+
+  it('拖走地圖後按「回到我的位置」，即使位置沒變，地圖也移回搜尋範圍', async () => {
+    jobsNearBoth()
+    renderApp()
+    const user = userEvent.setup()
+    expect(await listedTitles()).toEqual(['台北車站旁的職缺'])
+    const fitsBefore = fakeMapSearchAreaFits()
+
+    await dragFakeMapTo(user, TAIPEI_101)
+    await user.click(screen.getByRole('button', { name: '回到我的位置' }))
+
+    await waitFor(() => expect(fakeMapSearchAreaFits()).toBe(fitsBefore + 1))
+    expect(within(fakeMap()).getByText('地圖中心 25.0478,121.5170')).toBeInTheDocument()
   })
 
   it('按「回到我的位置」仍無法定位時，維持預設位置並繼續提示', async () => {
