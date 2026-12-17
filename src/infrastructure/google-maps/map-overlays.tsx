@@ -7,7 +7,7 @@ import {
   useMap,
 } from '@vis.gl/react-google-maps'
 import { useEffect, useRef } from 'react'
-import type { JobMarker, MapFocus } from '../../application/map-view'
+import type { JobMarker, JobSelection, MapFocus } from '../../application/map-view'
 import type { Coordinates } from '../../domain/coordinates'
 
 /** 選取職缺時至少拉近到這個縮放等級，讓聚合拆開、看得到該標記 */
@@ -85,23 +85,27 @@ export function SearchAreaFitter({ center, radiusKm }: { center: Coordinates; ra
   return null
 }
 
-/** 選取的職缺改變時把地圖移到該標記 */
+/**
+ * 每次選取（新的 selection 物件）就把地圖移到該標記一次，即使是同一筆。
+ * 選取時標記可能還沒出現（例如切到「全部」分頁後才查到），等標記出現後再移過去。
+ */
 export function SelectedJobFollower({
   markers,
-  selectedJobId,
+  selectedJob,
 }: {
   markers: readonly JobMarker[]
-  selectedJobId: string | null
+  selectedJob: JobSelection | null
 }) {
   const map = useMap()
-  const target = markers.find((marker) => marker.id === selectedJobId)?.location
-  const lat = target?.lat
-  const lng = target?.lng
+  const target = markers.find((marker) => marker.id === selectedJob?.jobId)?.location
+  // 已經移過去的那次選取；清單重新查詢等其他原因讓 effect 重跑時不再移動
+  const followed = useRef<JobSelection | null>(null)
   useEffect(() => {
-    if (!map || lat === undefined || lng === undefined) return
-    map.panTo({ lat, lng })
+    if (!map || !selectedJob || !target || followed.current === selectedJob) return
+    followed.current = selectedJob
+    map.panTo(target)
     if ((map.getZoom() ?? 0) < SELECTED_JOB_MIN_ZOOM) map.setZoom(SELECTED_JOB_MIN_ZOOM)
-  }, [map, lat, lng])
+  }, [map, selectedJob, target])
   return null
 }
 

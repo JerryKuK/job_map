@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react'
 import type { JobSearchQuery } from '../../application/job-search-query'
-import type { MapFocus } from '../../application/map-view'
+import type { JobSelection, MapFocus } from '../../application/map-view'
 import type { Coordinates } from '../../domain/coordinates'
 import { useBrowserServices } from '../browser-services'
 import { useJobSearch } from '../jobs/use-job-search'
@@ -14,7 +14,7 @@ interface JobMapPanelProps {
   /** 是否正在定位（定位中停用「回到我的位置」） */
   readonly locating: boolean
   readonly onReturnToMyLocation: () => void
-  readonly selectedJobId: string | null
+  readonly selectedJob: JobSelection | null
   readonly onSelectJob: (jobId: string) => void
   /** 使用者拖曳地圖結束（供「搜尋此區域」） */
   readonly onUserMoveEnd: (center: Coordinates) => void
@@ -33,7 +33,7 @@ export function JobMapPanel({
   myLocation,
   locating,
   onReturnToMyLocation,
-  selectedJobId,
+  selectedJob,
   onSelectJob,
   onUserMoveEnd,
   topOverlay,
@@ -50,7 +50,7 @@ export function JobMapPanel({
         myLocation={myLocation}
         radiusKm={query.radiusKm}
         markers={markers}
-        selectedJobId={selectedJobId}
+        selectedJob={selectedJob}
         onSelectJob={onSelectJob}
         onUserMoveEnd={onUserMoveEnd}
         focus={focus}

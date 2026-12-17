@@ -34,10 +34,18 @@ interface JobListProps {
   readonly onSelectJob?: (jobId: string) => void
   /** 在詳情中編輯存檔成功後呼叫；回傳該職缺是否仍在目前清單中，不在時關閉詳情讓提示露出 */
   readonly onJobUpdated?: (job: Job) => Promise<boolean>
+  /** 在詳情中刪除成功後呼叫 */
+  readonly onJobDeleted?: (jobId: string) => void
 }
 
 /** 依查詢條件顯示職缺清單（載入中、讀取失敗、查無職缺、清單四種狀態） */
-export function JobList({ query, selectedJobId = null, onSelectJob, onJobUpdated }: JobListProps) {
+export function JobList({
+  query,
+  selectedJobId = null,
+  onSelectJob,
+  onJobUpdated,
+  onJobDeleted,
+}: JobListProps) {
   const { data, isPending, error, refetch, isFetching } = useJobSearch(query)
   const [detailJob, setDetailJob] = useState<Job | null>(null)
 
@@ -66,6 +74,7 @@ export function JobList({ query, selectedJobId = null, onSelectJob, onJobUpdated
         <JobDetailDialog
           job={detailJob}
           onClose={() => setDetailJob(null)}
+          onDeleted={onJobDeleted}
           onUpdated={async (job) => {
             const stillListed = (await onJobUpdated?.(job)) ?? true
             if (!stillListed) setDetailJob(null)

@@ -28,8 +28,11 @@ export interface MapViewProps {
   /** 搜尋範圍（公里），即搜尋範圍圓的半徑 */
   readonly radiusKm: number
   readonly markers: readonly JobMarker[]
-  /** 目前選取的職缺；改變時地圖移到該標記（必要時拉近以拆開聚合） */
-  readonly selectedJobId: string | null
+  /**
+   * 目前選取的職缺；每次換成新的物件就把地圖移到該標記（必要時拉近以拆開聚合），
+   * 即使是同一筆（例如拖走地圖後再點一次清單）
+   */
+  readonly selectedJob: JobSelection | null
   /** 使用者點了某個職缺標記 */
   readonly onSelectJob: (jobId: string) => void
   /**
@@ -42,6 +45,11 @@ export interface MapViewProps {
    * 不改變搜尋中心與搜尋範圍圓。每次換成新的物件就移過去。
    */
   readonly focus?: MapFocus | null
+}
+
+/** 一次選取職缺的動作；每次選取都是新的物件 */
+export interface JobSelection {
+  readonly jobId: string
 }
 
 /** 地圖移過去查看的位置 */

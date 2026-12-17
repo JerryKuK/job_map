@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { dragFakeMapTo } from '../../test/fake-map-actions'
 import { makeJob, northOfDefaultLocation } from '../../test/job-fixtures'
 import { givenMockJobs } from '../../test/mock-api'
 import { renderApp } from '../../test/render-app'
@@ -143,6 +144,52 @@ describe('地圖與清單連動', () => {
     await user.click(await screen.findByRole('button', { name: '前端工程師' }))
 
     expect(within(map).getByText('地圖移到 前端工程師')).toBeInTheDocument()
+  })
+
+  it('拖走地圖後再點同一筆，地圖再移回該標記一次', async () => {
+    twoJobs()
+    renderApp()
+    const user = userEvent.setup()
+    const map = screen.getByRole('region', { name: '假地圖' })
+
+    await user.click(await screen.findByRole('button', { name: '前端工程師' }))
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: '關閉' }),
+    )
+    expect(within(map).getByText('移到選取的職缺 1 次')).toBeInTheDocument()
+    await dragFakeMapTo(user, northOfDefaultLocation(6))
+
+    await user.click(screen.getByRole('button', { name: '前端工程師' }))
+
+    expect(within(map).getByText('地圖移到 前端工程師')).toBeInTheDocument()
+    expect(within(map).getByText('移到選取的職缺 2 次')).toBeInTheDocument()
+  })
+
+  it('刪除已選取的職缺後清除選取：重設資料讓它回來時不再是選取狀態', async () => {
+    // 使用初始資料：重設資料後被刪除的職缺會以相同識別碼回來
+    renderApp()
+    const user = userEvent.setup()
+
+    const list = await screen.findByRole('list', { name: '職缺清單' })
+    await user.click(within(list).getAllByRole('button')[0])
+    const detail = await screen.findByRole('dialog')
+    await user.click(within(detail).getByRole('button', { name: '刪除' }))
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: '確定刪除' }),
+    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: '開啟測試面板' }))
+    await user.click(screen.getByRole('button', { name: '重設資料' }))
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: '確定重設' }),
+    )
+    await screen.findByText('已還原成初始資料')
+
+    expect(
+      screen.getByRole('list', { name: '職缺清單' }).querySelector('[aria-current="true"]'),
+    ).toBeNull()
+    expect(screen.getByRole('region', { name: '假地圖' })).toHaveTextContent('地圖移到 （無）')
   })
 
   it('從詳情刪除職缺後，該標記從地圖消失', async () => {

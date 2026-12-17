@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { createDefaultJobSearchQuery } from '../application/job-search-query'
-import type { MapFocus } from '../application/map-view'
+import type { JobSelection, MapFocus } from '../application/map-view'
 import type { SearchPreferencesStore } from '../application/search-preferences'
 import type { Job } from '../domain/job'
 import { AddressSearchBox } from './address/AddressSearchBox'
@@ -45,8 +45,11 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
     center: searchCenter?.coordinates ?? baseQuery.center,
   }
   const changeRadius = (radiusKm: number) => updatePreferences({ radiusKm })
-  // 地圖與清單共用的選取狀態：點標記時清單捲到該筆並標示，點清單時地圖移到該標記
-  const [selectedJobId, setSelectedJobId] = useState<string | null>(null)
+  // 地圖與清單共用的選取狀態：點標記時清單捲到該筆並標示，點清單時地圖移到該標記。
+  // 每次選取都換成新物件，再點同一筆時地圖也會移回去
+  const [selection, setSelection] = useState<JobSelection | null>(null)
+  const selectedJobId = selection?.jobId ?? null
+  const selectJob = (jobId: string) => setSelection({ jobId })
   // 手機版底部面板是否展開（桌面版忽略）；預設收合，讓手機版以地圖為主
   const [isListExpanded, setIsListExpanded] = useState(false)
 
@@ -63,7 +66,7 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
     const reason = await hiddenReasonOf(job, query)
     if (reason === null) {
       setSavedJob(null)
-      setSelectedJobId(job.id)
+      selectJob(job.id)
       return true
     }
     setSavedJob({ job, action, reason })
@@ -83,13 +86,13 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
       return
     }
     updatePreferences({ employmentFilter: 'all' })
-    setSelectedJobId(job.id)
+    selectJob(job.id)
     setIsListExpanded(true)
   }
 
   // 點地圖標記：手機版面板若收合就先展開，清單才能捲到並顯示該筆
   function selectJobFromMap(jobId: string) {
-    setSelectedJobId(jobId)
+    selectJob(jobId)
     setIsListExpanded(true)
   }
 
@@ -138,8 +141,12 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
           <JobList
             query={query}
             selectedJobId={selectedJobId}
-            onSelectJob={setSelectedJobId}
+            onSelectJob={selectJob}
             onJobUpdated={(job) => handleJobSaved(job, 'updated')}
+            // 刪除的職缺若是選取中的那筆，清掉選取，不留下指向已不存在職缺的狀態
+            onJobDeleted={(jobId) =>
+              setSelection((current) => (current?.jobId === jobId ? null : current))
+            }
           />
         </JobListPanel>
         <section aria-label="地圖" className="relative min-h-0 flex-1">
@@ -148,7 +155,7 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
             myLocation={myLocation}
             locating={locating}
             onReturnToMyLocation={() => void returnToMyLocation()}
-            selectedJobId={selectedJobId}
+            selectedJob={selection}
             onSelectJob={selectJobFromMap}
             onUserMoveEnd={searchCenterControl.mapMoved}
             focus={mapFocus}

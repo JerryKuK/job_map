@@ -1,6 +1,6 @@
 // 測試用的假地圖：把收到的輸入以可查詢的文字與按鈕呈現，取代真的 Google 地圖
 import { useState } from 'react'
-import type { MapViewProps, MarkerKind } from '../application/map-view'
+import type { JobSelection, MapViewProps, MarkerKind } from '../application/map-view'
 
 const KIND_TEXT: Record<MarkerKind, string> = {
   fullTime: '正職',
@@ -13,13 +13,21 @@ export function FakeMapView({
   myLocation,
   radiusKm,
   markers,
-  selectedJobId,
+  selectedJob,
   onSelectJob,
   onUserMoveEnd,
   focus,
 }: MapViewProps) {
   const [dragTarget, setDragTarget] = useState('')
-  const selected = markers.find((marker) => marker.id === selectedJobId)
+  // 真的地圖每收到一個新的選取物件就移過去一次；這裡記下次數
+  const [moves, setMoves] = useState<{ last: JobSelection | null; count: number }>({
+    last: null,
+    count: 0,
+  })
+  if (selectedJob !== moves.last) {
+    setMoves({ last: selectedJob, count: moves.count + (selectedJob ? 1 : 0) })
+  }
+  const selected = markers.find((marker) => marker.id === selectedJob?.jobId)
   return (
     <div role="region" aria-label="假地圖">
       <p>
@@ -34,6 +42,7 @@ export function FakeMapView({
         </p>
       )}
       <p>地圖移到 {selected ? selected.title : '（無）'}</p>
+      <p>移到選取的職缺 {moves.count} 次</p>
       {focus && (
         <p>
           地圖查看 {focus.label} {focus.location.lat.toFixed(4)},{focus.location.lng.toFixed(4)}

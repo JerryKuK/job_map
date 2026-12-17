@@ -114,7 +114,7 @@ function GoogleMapContent({
   myLocation,
   radiusKm,
   markers,
-  selectedJobId,
+  selectedJob,
   onSelectJob,
   onUserMoveEnd,
   focus,
@@ -143,11 +143,11 @@ function GoogleMapContent({
       {myLocation && <MyLocationMarker location={myLocation} />}
       <ClusteredJobMarkers
         markers={markers}
-        selectedJobId={selectedJobId}
+        selectedJobId={selectedJob?.jobId ?? null}
         onSelectJob={onSelectJob}
       />
       <SearchAreaFitter center={center} radiusKm={radiusKm} />
-      <SelectedJobFollower markers={markers} selectedJobId={selectedJobId} />
+      <SelectedJobFollower markers={markers} selectedJob={selectedJob} />
       {focus && <FocusMarker focus={focus} />}
       <FocusFollower focus={focus ?? null} />
     </Map>

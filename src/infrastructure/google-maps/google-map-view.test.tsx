@@ -10,7 +10,7 @@ const props = {
   myLocation: null,
   radiusKm: 5,
   markers: [],
-  selectedJobId: null,
+  selectedJob: null,
   onSelectJob: () => {},
   onUserMoveEnd: () => {},
 }

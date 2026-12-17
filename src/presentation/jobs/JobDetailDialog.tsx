@@ -38,13 +38,20 @@ interface JobDetailDialogProps {
   readonly onClose: () => void
   /** 編輯存檔成功（清單與詳情已重新查詢）後呼叫 */
   readonly onUpdated?: (job: Job) => void
+  /** 刪除成功（清單已重新查詢）後、關閉詳情前呼叫 */
+  readonly onDeleted?: (jobId: string) => void
 }
 
 /**
  * 職缺詳情（置中的彈出視窗）；底部的操作列放編輯與刪除。編輯時以編輯表單取代詳情，存檔或取消後回到詳情。
  * 以 portal 渲染在 body 底下：清單面板自成層疊環境，留在裡面會被齒輪按鈕等浮動元件蓋過。
  */
-export function JobDetailDialog({ job: initialJob, onClose, onUpdated }: JobDetailDialogProps) {
+export function JobDetailDialog({
+  job: initialJob,
+  onClose,
+  onUpdated,
+  onDeleted,
+}: JobDetailDialogProps) {
   const titleId = useId()
   const { data: job = initialJob, error: loadError } = useJobDetail(initialJob)
   const deleteJob = useDeleteJob()
@@ -63,7 +70,12 @@ export function JobDetailDialog({ job: initialJob, onClose, onUpdated }: JobDeta
   function handleConfirmDelete() {
     setIsConfirmingDelete(false)
     // 清單重新查詢完成後才關閉詳情，被刪除的職缺會同時從清單消失
-    deleteJob.mutate(job.id, { onSuccess: onClose })
+    deleteJob.mutate(job.id, {
+      onSuccess: () => {
+        onDeleted?.(job.id)
+        onClose()
+      },
+    })
   }
 
   function handleUpdated(updated: Job) {
