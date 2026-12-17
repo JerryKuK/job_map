@@ -10,6 +10,7 @@ import { JobRepositoryContext } from './jobs/job-repository-context'
 import { JobMapPanel } from './map/JobMapPanel'
 import { SearchRadiusSlider } from './search/SearchRadiusSlider'
 import { useSearchPreferences } from './search/use-search-preferences'
+import { TestPanel } from './test-panel/TestPanel'
 
 interface AppProps {
   readonly queryClient: QueryClient
@@ -61,6 +62,7 @@ export function App({
               <JobList query={query} selectedJobId={selectedJobId} onSelectJob={setSelectedJobId} />
             </div>
           </main>
+          <TestPanel />
         </BrowserServicesContext.Provider>
       </JobRepositoryContext.Provider>
     </QueryClientProvider>

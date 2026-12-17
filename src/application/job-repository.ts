@@ -15,4 +15,6 @@ export interface JobRepository {
   getById(id: string, options?: RequestOptions): Promise<Job>
   /** 刪除職缺；不存在時拋出 JobNotFoundError */
   delete(id: string): Promise<void>
+  /** 把職缺還原成初始資料（不影響搜尋偏好等其他保存的設定） */
+  resetAll(): Promise<void>
 }
