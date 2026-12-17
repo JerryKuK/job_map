@@ -4,7 +4,7 @@ import type { Coordinates } from '../../domain/coordinates'
 import {
   isValidSalaryAmount,
   JOB_TEXT_MAX_LENGTH,
-  jobDraftViolations,
+  jobTextViolations,
   SALARY_KIND_OF,
   salaryRangeViolation,
   type EmploymentType,
@@ -138,29 +138,25 @@ const jobFormSchema = z
     const fail = (field: JobFormField, message: string) =>
       ctx.addIssue({ code: 'custom', message, path: [field] })
 
-    // 文字欄位與僱用類型照 domain 的職缺內容規則；薪資另外逐格檢查，才能指出是哪一格
-    const violations = jobDraftViolations({
+    // 文字欄位照 domain 的規則
+    const texts = {
       title: textOf(values, 'title'),
       companyName: textOf(values, 'companyName'),
-      employmentTypes: employmentTypesOf(values),
-      salary: salaryOf(values),
       address: textOf(values, 'address'),
-      // 職缺內容規則不檢查座標；還沒選地址的情形在下方另外提示
-      location: values.location ?? { lat: 0, lng: 0 },
       description: textOf(values, 'description'),
-    })
-    for (const { field, rule } of violations) {
-      if (field !== 'salary') {
-        const max = JOB_TEXT_MAX_LENGTH[field]
-        fail(
-          field,
-          rule === 'required'
-            ? REQUIRED_MESSAGES[field]
-            : `${JOB_TEXT_LABELS[field]}最多 ${max} 個字`,
-        )
-      } else if (rule === 'noEmploymentType') {
-        fail('employmentTypes', '請至少勾選一種僱用類型')
-      }
+    }
+    for (const { field, rule } of jobTextViolations(texts)) {
+      fail(
+        field,
+        rule === 'required'
+          ? REQUIRED_MESSAGES[field]
+          : `${JOB_TEXT_LABELS[field]}最多 ${JOB_TEXT_MAX_LENGTH[field]} 個字`,
+      )
+    }
+
+    // 僱用類型與薪資照 domain 的薪資規則（salaryRuleViolations），但逐格檢查，才能指出是哪一格
+    if (employmentTypesOf(values).length === 0) {
+      fail('employmentTypes', '請至少勾選一種僱用類型')
     }
 
     // 只檢查已勾選的僱用類型對應的薪資；未勾選的那組不會送出
