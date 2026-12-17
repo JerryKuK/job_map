@@ -46,5 +46,9 @@ export function createApiJobRepository(http: AxiosInstance): JobRepository {
     async delete(id) {
       await http.delete(`/jobs/${encodeURIComponent(id)}`).catch(rethrowNotFound)
     },
+
+    async resetAll() {
+      await http.post('/jobs/reset')
+    },
   }
 }

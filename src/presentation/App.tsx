@@ -8,6 +8,7 @@ import { JobList } from './jobs/JobList'
 import { JobRepositoryContext } from './jobs/job-repository-context'
 import { SearchRadiusSlider } from './search/SearchRadiusSlider'
 import { useSearchPreferences } from './search/use-search-preferences'
+import { TestPanel } from './test-panel/TestPanel'
 
 interface AppProps {
   readonly queryClient: QueryClient
@@ -42,6 +43,7 @@ export function App({ queryClient, jobRepository, searchPreferencesStore }: AppP
             <JobList query={query} />
           </div>
         </main>
+        <TestPanel />
       </JobRepositoryContext.Provider>
     </QueryClientProvider>
   )

@@ -3,7 +3,8 @@ import { delay } from 'msw/utils/delay'
 import { EMPLOYMENT_FILTERS, searchJobs, type EmploymentFilter } from '../../domain/job-search'
 import { isValidSearchRadius } from '../../domain/search-radius'
 import { mockApiConfig } from './config'
-import { createInMemoryJobStore, type JobStore } from './job-store'
+import type { JobStore } from './job-store'
+import { createLocalStorageJobStore } from './local-storage-job-store'
 import { createSeedJobs } from './seed-jobs'
 
 /** 把查詢字串轉成數字；缺少或空字串視為無效 */
@@ -66,10 +67,18 @@ export function createHandlers(store: JobStore) {
       }
       return new HttpResponse(null, { status: 204 })
     }),
+
+    // 重設資料：POST /api/jobs/reset，把職缺還原成初始資料，成功回 204
+    http.post('/api/jobs/reset', async () => {
+      await delay(mockApiConfig.delayMs)
+
+      store.replaceAll(createSeedJobs())
+      return new HttpResponse(null, { status: 204 })
+    }),
   ]
 }
 
-/** 模擬 API 目前使用的職缺資料（先放記憶體，工單 12 改存 localStorage） */
-export const jobStore = createInMemoryJobStore(createSeedJobs())
+/** 模擬 API 使用的職缺資料，保存在瀏覽器的 localStorage（ADR 0001） */
+export const jobStore = createLocalStorageJobStore(createSeedJobs)
 
 export const handlers = createHandlers(jobStore)
