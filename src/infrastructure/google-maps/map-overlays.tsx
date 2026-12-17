@@ -11,13 +11,36 @@ import type { CameraMove, JobMarker, ViewedLocation } from '../../application/ma
 import type { Coordinates } from '../../domain/coordinates'
 
 /**
- * 地圖目前的視野是誰決定的：搜尋範圍、選取或前往查看的目標，或使用者拖曳。
+ * 地圖目前的視野是怎麼來的：縮放到搜尋範圍、移到某個點（選取的職缺或查看的位置），或使用者拖曳。
  * 容器尺寸改變時，只有視野仍是搜尋範圍才重新縮放，避免把使用者正在看的標記或位置移走。
  */
-export type CameraIntent = 'searchArea' | 'target' | 'user'
+export type CurrentView = 'searchArea' | 'point' | 'userDragged'
 
 /** 選取職缺時至少拉近到這個縮放等級，讓聚合拆開、看得到該標記 */
 const SELECTED_JOB_MIN_ZOOM = 17
+
+/**
+ * camera 指令要地圖去哪：搜尋範圍，或某個點與至少的縮放等級。
+ * 移到職缺時標記可能還沒出現（例如切到「全部」分頁後才查到），此時為 null，等它出現再移。
+ */
+function destinationOf(
+  camera: CameraMove,
+  markers: readonly JobMarker[],
+  viewedLocation: ViewedLocation | null,
+): 'searchArea' | { readonly location: Coordinates; readonly minZoom: number } | null {
+  switch (camera.to) {
+    case 'searchArea':
+      return 'searchArea'
+    case 'job': {
+      const location = markers.find((marker) => marker.id === camera.jobId)?.location
+      return location ? { location, minZoom: SELECTED_JOB_MIN_ZOOM } : null
+    }
+    case 'viewedLocation':
+      return viewedLocation
+        ? { location: viewedLocation.location, minZoom: SELECTED_JOB_MIN_ZOOM - 2 }
+        : null
+  }
+}
 
 export function SearchRadiusCircle({
   center,
@@ -97,36 +120,33 @@ export function CameraController({
   radiusKm,
   markers,
   viewedLocation,
-  cameraIntentRef,
+  currentViewRef,
 }: {
   camera: CameraMove
   center: Coordinates
   radiusKm: number
   markers: readonly JobMarker[]
   viewedLocation: ViewedLocation | null
-  cameraIntentRef: RefObject<CameraIntent>
+  currentViewRef: RefObject<CurrentView>
 }) {
   const map = useMap()
-  const jobTarget =
-    camera.to === 'job' ? markers.find((marker) => marker.id === camera.jobId)?.location : undefined
+  const destination = destinationOf(camera, markers, viewedLocation)
   // 已執行過的指令；查詢結果更新等其他原因讓 effect 重跑時不再移動
   const executed = useRef<number | null>(null)
 
   useEffect(() => {
     if (!map || executed.current === camera.seq) return
-    if (camera.to === 'searchArea') {
-      cameraIntentRef.current = 'searchArea'
+    if (!destination) return
+    if (destination === 'searchArea') {
+      currentViewRef.current = 'searchArea'
       map.fitBounds(searchAreaBounds(center, radiusKm), 0)
     } else {
-      const target = camera.to === 'job' ? jobTarget : viewedLocation?.location
-      if (!target) return
-      const minZoom = camera.to === 'job' ? SELECTED_JOB_MIN_ZOOM : SELECTED_JOB_MIN_ZOOM - 2
-      cameraIntentRef.current = 'target'
-      map.panTo(target)
-      if ((map.getZoom() ?? 0) < minZoom) map.setZoom(minZoom)
+      currentViewRef.current = 'point'
+      map.panTo(destination.location)
+      if ((map.getZoom() ?? 0) < destination.minZoom) map.setZoom(destination.minZoom)
     }
     executed.current = camera.seq
-  }, [map, camera, center, radiusKm, jobTarget, viewedLocation, cameraIntentRef])
+  }, [map, camera.seq, destination, center, radiusKm, currentViewRef])
 
   useEffect(() => {
     if (!map) return
@@ -137,7 +157,7 @@ export function CameraController({
       const nextSize = `${container.clientWidth}x${container.clientHeight}`
       if (nextSize === size) return
       size = nextSize
-      if (cameraIntentRef.current !== 'searchArea') return
+      if (currentViewRef.current !== 'searchArea') return
       // 等這一輪版面變動結束再縮放，連續變動（例如拖動視窗）只縮放一次
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => map.fitBounds(searchAreaBounds(center, radiusKm), 0))
@@ -147,7 +167,7 @@ export function CameraController({
       observer.disconnect()
       cancelAnimationFrame(frame)
     }
-  }, [map, center, radiusKm, cameraIntentRef])
+  }, [map, center, radiusKm, currentViewRef])
   return null
 }
 

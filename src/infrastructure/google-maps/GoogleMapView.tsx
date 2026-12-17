@@ -9,7 +9,7 @@ import {
   MyLocationMarker,
   PickerPin,
   SearchRadiusCircle,
-  type CameraIntent,
+  type CurrentView,
 } from './map-overlays'
 import { ClusteredJobMarkers } from './clustered-job-markers'
 
@@ -119,7 +119,7 @@ function GoogleMapContent({
   viewedLocation,
   camera,
 }: MapViewProps & { mapId: string }) {
-  const cameraIntentRef = useRef<CameraIntent>('searchArea')
+  const currentViewRef = useRef<CurrentView>('searchArea')
   return (
     <Map
       mapId={mapId}
@@ -136,7 +136,7 @@ function GoogleMapContent({
       className="h-full w-full"
       // dragend 只在使用者拖曳時觸發，fitBounds、panTo 等程式移動不會觸發
       onDragend={(event) => {
-        cameraIntentRef.current = 'user'
+        currentViewRef.current = 'userDragged'
         const mapCenter = event.map.getCenter()
         if (mapCenter) onUserMoveEnd(mapCenter.toJSON())
       }}
@@ -155,7 +155,7 @@ function GoogleMapContent({
         radiusKm={radiusKm}
         markers={markers}
         viewedLocation={viewedLocation}
-        cameraIntentRef={cameraIntentRef}
+        currentViewRef={currentViewRef}
       />
     </Map>
   )
