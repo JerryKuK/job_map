@@ -20,13 +20,17 @@ export interface JobMarker {
  * 地圖元件的輸入。
  *
  * 後續工單預計擴充（此刻尚未實作，不先加空的屬性）：
- * - 工單 06：我的位置的標示（例如 myLocation?: Coordinates）
  * - 工單 07：使用者拖曳結束時回報地圖中心（例如 onUserMoveEnd?: (center) => void），
  *   供「搜尋此區域」使用；選取地址後的移動沿用「center 改變即移過去」的行為
  */
 export interface MapViewProps {
-  /** 搜尋中心：地圖以它為中心，並以它為圓心畫出搜尋範圍圓；改變時地圖移過去 */
+  /**
+   * 搜尋中心：地圖以它為中心，並以它為圓心畫出搜尋範圍圓。
+   * 每次換成新的物件就移過去（即使座標相同，例如使用者拖曳地圖後按「回到我的位置」）。
+   */
   readonly center: Coordinates
+  /** 我的位置；有值時在地圖上以有別於職缺標記的標示呈現，無法定位時為 null */
+  readonly myLocation: Coordinates | null
   /** 搜尋範圍（公里），即搜尋範圍圓的半徑 */
   readonly radiusKm: number
   readonly markers: readonly JobMarker[]

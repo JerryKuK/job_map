@@ -11,6 +11,9 @@ import { JobListPanel } from './layout/JobListPanel'
 import { JobMapPanel } from './map/JobMapPanel'
 import { MapLegend } from './map/MapLegend'
 import { SearchRadiusSlider } from './search/SearchRadiusSlider'
+import { DefaultLocationNotice } from './search/DefaultLocationNotice'
+import { searchCenterLabel } from './search/search-center-label'
+import { useSearchCenter } from './search/use-search-center'
 import { useSearchPreferences } from './search/use-search-preferences'
 import { TestPanel } from './test-panel/TestPanel'
 
@@ -28,10 +31,17 @@ export function App({
   searchPreferencesStore,
   browserServices,
 }: AppProps) {
-  // 搜尋範圍與分頁來自保存的搜尋偏好；搜尋中心目前固定為預設位置，工單 06 再接上操作
+  // 搜尋範圍與分頁來自保存的搜尋偏好；搜尋中心來自定位，第一次定位有結果前暫用預設位置
   const [baseQuery] = useState(createDefaultJobSearchQuery)
   const [preferences, updatePreferences] = useSearchPreferences(searchPreferencesStore)
-  const query = { ...baseQuery, ...preferences }
+  const { searchCenter, myLocation, locating, returnToMyLocation } = useSearchCenter(
+    browserServices.geolocation,
+  )
+  const query = {
+    ...baseQuery,
+    ...preferences,
+    center: searchCenter?.coordinates ?? baseQuery.center,
+  }
   const changeRadius = (radiusKm: number) => updatePreferences({ radiusKm })
   // 地圖與清單共用的選取狀態：點標記時清單捲到該筆並標示，點清單時地圖移到該標記
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null)
@@ -59,9 +69,15 @@ export function App({
                   <div className="mb-2 flex flex-wrap items-baseline gap-x-2 md:mb-3 md:block">
                     <h1 className="text-base font-bold md:text-2xl">JobMap 地圖找工作</h1>
                     <p className="text-xs text-slate-500 md:text-sm">
-                      台北車站周邊 {query.radiusKm} 公里內的職缺
+                      {searchCenterLabel(searchCenter)}周邊 {query.radiusKm} 公里內的職缺
                     </p>
                   </div>
+                  {/* 預設位置提示放在面板的控制項區，手機版收合時也看得到 */}
+                  {searchCenter?.source === 'defaultLocation' && (
+                    <div className="mb-2 md:mb-3">
+                      <DefaultLocationNotice reason={searchCenter.reason} />
+                    </div>
+                  )}
                   <div className="mb-2 md:mb-3">
                     <SearchRadiusSlider radiusKm={query.radiusKm} onChange={changeRadius} />
                   </div>
@@ -78,6 +94,9 @@ export function App({
             <section aria-label="地圖" className="relative min-h-0 flex-1">
               <JobMapPanel
                 query={query}
+                myLocation={myLocation}
+                locating={locating}
+                onReturnToMyLocation={() => void returnToMyLocation()}
                 selectedJobId={selectedJobId}
                 onSelectJob={selectJobFromMap}
               />

@@ -9,6 +9,7 @@ const KIND_TEXT: Record<MarkerKind, string> = {
 
 export function FakeMapView({
   center,
+  myLocation,
   radiusKm,
   markers,
   selectedJobId,
@@ -23,6 +24,11 @@ export function FakeMapView({
       <p>
         搜尋範圍圓 圓心 {center.lat.toFixed(4)},{center.lng.toFixed(4)} 半徑 {radiusKm} 公里
       </p>
+      {myLocation && (
+        <p>
+          我的位置標示 {myLocation.lat.toFixed(4)},{myLocation.lng.toFixed(4)}
+        </p>
+      )}
       <p>地圖移到 {selected ? selected.title : '（無）'}</p>
       <ul aria-label="地圖標記">
         {markers.map((marker) => (

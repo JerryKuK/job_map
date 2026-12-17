@@ -3,7 +3,12 @@ import { APIProvider, ControlPosition, Map } from '@vis.gl/react-google-maps'
 import { useState } from 'react'
 import type { MapViewProps } from '../../application/map-view'
 import { useGoogleMapsAuthFailed } from './auth-failure'
-import { SearchAreaFitter, SearchRadiusCircle, SelectedJobFollower } from './map-overlays'
+import {
+  MyLocationMarker,
+  SearchAreaFitter,
+  SearchRadiusCircle,
+  SelectedJobFollower,
+} from './map-overlays'
 import { ClusteredJobMarkers } from './clustered-job-markers'
 
 const DEFAULT_ZOOM = 13
@@ -61,6 +66,7 @@ export function GoogleMapView({ apiKey, mapId, ...props }: GoogleMapViewProps) {
 function GoogleMapContent({
   mapId,
   center,
+  myLocation,
   radiusKm,
   markers,
   selectedJobId,
@@ -82,6 +88,7 @@ function GoogleMapContent({
       className="h-full w-full"
     >
       <SearchRadiusCircle center={center} radiusKm={radiusKm} />
+      {myLocation && <MyLocationMarker location={myLocation} />}
       <ClusteredJobMarkers
         markers={markers}
         selectedJobId={selectedJobId}
