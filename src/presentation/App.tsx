@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { JobRepository } from '../application/job-repository'
 import { createDefaultJobSearchQuery } from '../application/job-search-query'
 import type { SearchPreferencesStore } from '../application/search-preferences'
+import { EmploymentTabs } from './jobs/EmploymentTabs'
 import { JobList } from './jobs/JobList'
 import { JobRepositoryContext } from './jobs/job-repository-context'
 import { SearchRadiusSlider } from './search/SearchRadiusSlider'
@@ -16,10 +17,10 @@ interface AppProps {
 
 // JobMap 的根元件；依賴由組裝點（main.tsx）注入
 export function App({ queryClient, jobRepository, searchPreferencesStore }: AppProps) {
-  // 搜尋範圍來自保存的搜尋偏好；搜尋中心與分頁目前固定為預設值，後續工單（03、06）再接上操作
+  // 搜尋範圍與分頁來自保存的搜尋偏好；搜尋中心目前固定為預設位置，工單 06 再接上操作
   const [baseQuery] = useState(createDefaultJobSearchQuery)
   const [preferences, updatePreferences] = useSearchPreferences(searchPreferencesStore)
-  const query = { ...baseQuery, radiusKm: preferences.radiusKm }
+  const query = { ...baseQuery, ...preferences }
   const changeRadius = (radiusKm: number) => updatePreferences({ radiusKm })
 
   return (
@@ -34,6 +35,10 @@ export function App({ queryClient, jobRepository, searchPreferencesStore }: AppP
             <div className="mb-4">
               <SearchRadiusSlider radiusKm={query.radiusKm} onChange={changeRadius} />
             </div>
+            <EmploymentTabs
+              query={query}
+              onChange={(employmentFilter) => updatePreferences({ employmentFilter })}
+            />
             <JobList query={query} />
           </div>
         </main>
