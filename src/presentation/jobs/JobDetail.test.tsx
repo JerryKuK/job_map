@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { makeJob, northOfDefaultLocation } from '../../test/job-fixtures'
@@ -76,5 +76,59 @@ describe('職缺詳情', () => {
     await user.click(within(detail).getByRole('button', { name: '關閉' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('刪除職缺', () => {
+  const barista = makeJob({ id: 'c', title: '咖啡師', location: northOfDefaultLocation(2) })
+
+  /** 列出清單上目前的職稱 */
+  function listedTitles() {
+    const list = screen.getByRole('list', { name: '職缺清單' })
+    return within(list)
+      .getAllByRole('listitem')
+      .map((item) => within(item).getByRole('heading').textContent)
+  }
+
+  it('按下刪除後先出現確認框，取消時不刪除', async () => {
+    givenMockJobs([storeManager, barista])
+    renderApp()
+
+    const { user, detail } = await openDetail('門市店長')
+    await user.click(within(detail).getByRole('button', { name: '刪除' }))
+    const confirm = screen.getByRole('alertdialog', { name: '確定要刪除這筆職缺？' })
+    await user.click(within(confirm).getByRole('button', { name: '取消' }))
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '門市店長' })).toBeInTheDocument()
+    expect(listedTitles()).toEqual(['門市店長', '咖啡師'])
+  })
+
+  it('確認刪除後關閉詳情，重新查詢的清單不再有這筆職缺', async () => {
+    givenMockJobs([storeManager, barista])
+    renderApp()
+
+    const { user, detail } = await openDetail('門市店長')
+    await user.click(within(detail).getByRole('button', { name: '刪除' }))
+    const confirm = screen.getByRole('alertdialog', { name: '確定要刪除這筆職缺？' })
+    await user.click(within(confirm).getByRole('button', { name: '確定刪除' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(listedTitles()).toEqual(['咖啡師'])
+  })
+
+  it('刪除的職缺已不存在時顯示錯誤訊息', async () => {
+    givenMockJobs([storeManager, barista])
+    renderApp()
+
+    const { user, detail } = await openDetail('門市店長')
+    // 開啟詳情後，職缺在 API 端已被刪除
+    givenMockJobs([barista])
+    await user.click(within(detail).getByRole('button', { name: '刪除' }))
+    const confirm = screen.getByRole('alertdialog', { name: '確定要刪除這筆職缺？' })
+    await user.click(within(confirm).getByRole('button', { name: '確定刪除' }))
+
+    expect(await screen.findByText('刪除失敗：找不到這筆職缺，可能已被刪除')).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 })

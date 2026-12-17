@@ -1,19 +1,28 @@
-import { useEffect, useId } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { JobNotFoundError } from '../../application/errors'
 import type { Job } from '../../domain/job'
+import { ConfirmDialog } from './ConfirmDialog'
 import {
   EMPLOYMENT_TYPE_BADGE_STYLES,
   EMPLOYMENT_TYPE_LABELS,
   formatPostedAt,
   formatSalaryRange,
 } from './format'
-import { useJobDetail } from './use-job-detail'
+import { useDeleteJob, useJobDetail } from './use-job-detail'
 
 /** 找不到職缺時顯示原因；其他失敗的分類訊息由工單 13 統一處理，這裡先給基本提示 */
 function ErrorMessage({ error, fallback }: { error: Error; fallback: string }) {
   return (
     <p role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">
       {error instanceof JobNotFoundError ? error.message : fallback}
+    </p>
+  )
+}
+
+function DeleteErrorMessage({ error }: { error: Error }) {
+  return (
+    <p role="alert" className="mr-auto text-sm text-red-700">
+      {error instanceof JobNotFoundError ? `刪除失敗：${error.message}` : '刪除失敗，請稍後再試'}
     </p>
   )
 }
@@ -28,15 +37,23 @@ interface JobDetailDialogProps {
 export function JobDetailDialog({ job: initialJob, onClose }: JobDetailDialogProps) {
   const titleId = useId()
   const { data: job = initialJob, error: loadError } = useJobDetail(initialJob)
+  const deleteJob = useDeleteJob()
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
 
-  // 按 Esc 關閉
+  // 按 Esc 關閉；確認框開著時由確認框自己處理 Esc
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape' && !isConfirmingDelete) onClose()
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  }, [onClose, isConfirmingDelete])
+
+  function handleConfirmDelete() {
+    setIsConfirmingDelete(false)
+    // 清單重新查詢完成後才關閉詳情，被刪除的職缺會同時從清單消失
+    deleteJob.mutate(job.id, { onSuccess: onClose })
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
@@ -93,7 +110,30 @@ export function JobDetailDialog({ job: initialJob, onClose }: JobDetailDialogPro
             <p className="whitespace-pre-line">{job.description}</p>
           </section>
         </div>
+
+        {/* 操作列：工單 10、11 的「編輯」入口加在刪除旁邊 */}
+        <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 p-4">
+          {deleteJob.error && <DeleteErrorMessage error={deleteJob.error} />}
+          <button
+            type="button"
+            onClick={() => setIsConfirmingDelete(true)}
+            disabled={deleteJob.isPending}
+            className="rounded-md border border-red-200 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+          >
+            {deleteJob.isPending ? '刪除中…' : '刪除'}
+          </button>
+        </footer>
       </div>
+
+      {isConfirmingDelete && (
+        <ConfirmDialog
+          title="確定要刪除這筆職缺？"
+          message={`「${job.title}」刪除後無法復原。`}
+          confirmLabel="確定刪除"
+          onConfirm={handleConfirmDelete}
+          onCancel={() => setIsConfirmingDelete(false)}
+        />
+      )}
     </div>
   )
 }
