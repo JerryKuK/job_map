@@ -96,6 +96,8 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
               // 地圖上方正中：避開手機版左上與桌面版右下的齒輪、右上的縮放控制項與底部面板
               <div className="flex w-full max-w-sm flex-col items-center gap-2">
                 <AddressSearchBox
+                  // 搜尋中心換成地圖中心或我的位置後，框不再留著先前選取的地址
+                  key={searchCenterControl.addressBoxKey}
                   label="搜尋地址"
                   hideLabel
                   placeholder="輸入地址，換到別處找工作"

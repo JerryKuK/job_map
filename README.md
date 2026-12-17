@@ -23,7 +23,7 @@
 
 - Node.js 22.12 以上（版本記在 `.nvmrc`）
 - pnpm 11
-- Google Maps 瀏覽器金鑰，需在 Google Cloud 啟用 Maps JavaScript API 與 Places API (New)
+- Google Maps 瀏覽器金鑰，需在 Google Cloud 啟用 Maps JavaScript API、Places API (New) 與 Geocoding API
 - 要提交程式碼的話，另需在本機安裝 Gitleaks 與 TruffleHog（提交前會掃描機密，找不到工具就擋下提交）
 
 ### 安裝與啟動
@@ -44,6 +44,8 @@ pnpm dev
 | `VITE_GOOGLE_MAPS_MAP_ID`  | 否   | 地圖標記需要的 Map ID；留空則使用 Google 的示範 Map ID |
 
 未啟用 Places API (New) 時，只有地址搜尋框會顯示錯誤，其餘功能照常。
+
+未啟用 Geocoding API 時，只有職缺表單拖動圖釘會顯示錯誤（圖釘彈回原位、地址不變），其餘功能照常。金鑰若有限制可用的 API，也要把 Geocoding API 加進去。
 
 ### 指令
 

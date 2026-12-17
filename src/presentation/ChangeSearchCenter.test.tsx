@@ -11,6 +11,7 @@ import { failed, fakeGeolocation, located, slowGeolocation } from '../test/fake-
 import { dragFakeMapTo } from '../test/fake-map-actions'
 import { makeJob, northOf, northOfDefaultLocation, TAIPEI_101 } from '../test/job-fixtures'
 import { givenMockJobs } from '../test/mock-api'
+import { DEFAULT_LOCATION } from '../domain/coordinates'
 import { renderApp } from '../test/render-app'
 
 /** 我的位置在台北車站；台北 101 旁另有一筆職缺（相距約 5.2 公里，預設搜尋範圍外） */
@@ -239,5 +240,66 @@ describe('定位還沒有結果時', () => {
     expect(within(fakeMap()).getByText('地圖中心 25.0330,121.5654')).toBeInTheDocument()
     expect(screen.getByText('台北市信義區信義路五段7號周邊 5 公里內的職缺')).toBeInTheDocument()
     await waitFor(async () => expect(await listedTitles()).toEqual(['101 旁的職缺']))
+  })
+})
+
+describe('搜尋中心換成其他來源時，地址搜尋框清空', () => {
+  it('選取地址後拖曳地圖：按「搜尋此區域」之前框內仍是選取的地址，按下後清空', async () => {
+    const user = await startAtTaipeiStation()
+    await selectAddress(user, '101', /台北 101/)
+    await waitFor(() => expect(addressBox()).toHaveValue(TAIPEI_101_ADDRESS.address))
+
+    await dragFakeMapTo(user, northOf(TAIPEI_101, 1))
+    expect(addressBox()).toHaveValue(TAIPEI_101_ADDRESS.address)
+
+    await user.click(screen.getByRole('button', { name: '搜尋此區域' }))
+    expect(addressBox()).toHaveValue('')
+  })
+
+  it('選取地址後按「回到我的位置」，框清空', async () => {
+    const user = await startAtTaipeiStation()
+    await selectAddress(user, '101', /台北 101/)
+    await waitFor(() => expect(addressBox()).toHaveValue(TAIPEI_101_ADDRESS.address))
+
+    await user.click(screen.getByRole('button', { name: '回到我的位置' }))
+
+    await waitFor(() => expect(addressBox()).toHaveValue(''))
+  })
+
+  it('定位失敗改用預設位置時，框一樣清空', async () => {
+    const user = await startAtTaipeiStation({
+      geolocation: fakeGeolocation(located(DEFAULT_LOCATION), failed('denied')),
+    })
+    await selectAddress(user, '101', /台北 101/)
+    await waitFor(() => expect(addressBox()).toHaveValue(TAIPEI_101_ADDRESS.address))
+
+    await user.click(screen.getByRole('button', { name: '回到我的位置' }))
+
+    expect(await screen.findByRole('status', { name: '預設位置提示' })).toBeInTheDocument()
+    expect(addressBox()).toHaveValue('')
+  })
+
+  it('打到一半還沒選取的文字也清掉，地址建議關閉', async () => {
+    const user = await startAtTaipeiStation()
+    await dragFakeMapTo(user, TAIPEI_101)
+    await user.type(addressBox(), '101')
+    expect(await screen.findByRole('option', { name: /台北 101/ })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '搜尋此區域' }))
+
+    expect(addressBox()).toHaveValue('')
+    expect(screen.queryByRole('listbox', { name: '地址建議' })).not.toBeInTheDocument()
+  })
+
+  it('進入網頁後定位還沒有結果就開始打字，定位結果回來時不清掉打到一半的文字', async () => {
+    jobsNearBoth()
+    const geolocation = slowGeolocation()
+    renderApp({ geolocation: geolocation.service })
+    const user = userEvent.setup()
+    await user.type(addressBox(), '信義路')
+
+    await act(async () => geolocation.resolve(located(DEFAULT_LOCATION)))
+
+    expect(addressBox()).toHaveValue('信義路')
   })
 })

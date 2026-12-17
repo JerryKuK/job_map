@@ -1,4 +1,5 @@
-import { Fragment, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import type { Coordinates } from '../../domain/coordinates'
 import { EMPLOYMENT_TYPES, SALARY_KIND_OF, type JobDraft, type SalaryKind } from '../../domain/job'
 import { AddressSearchBox } from '../address/AddressSearchBox'
 import { useBrowserServices } from '../browser-services'
@@ -66,7 +67,7 @@ export function JobFormDialog({
   submitError,
   onClose,
 }: JobFormDialogProps) {
-  const { LocationPicker } = useBrowserServices()
+  const { LocationPicker, addressSearch } = useBrowserServices()
   const id = useId()
   const headingId = `${id}-heading`
   const fieldId = (field: JobFormField) => `${id}-field-${field}`
@@ -83,10 +84,53 @@ export function JobFormDialog({
   const update = (patch: Partial<JobFormValues>) =>
     setValues((current) => ({ ...current, ...patch }))
 
+  // 拖動圖釘後正在反查地址的位置；反查成功才連同地址一起寫進表單，地址與座標永遠是一對
+  const [pinLookup, setPinLookup] = useState<Coordinates | null>(null)
+  const [pinLookupFailed, setPinLookupFailed] = useState(false)
+  // 反查到新地址幾次；地址框以它為 key，重建後顯示新地址
+  const [pinAddressVersion, setPinAddressVersion] = useState(0)
+  // 只採用最後一次拖動的結果，較早送出、較晚回來的直接忽略
+  const latestPinLookup = useRef(0)
+  // 卸載後讓尚未回來的反查失效
+  useEffect(
+    () => () => {
+      latestPinLookup.current += 1
+    },
+    [],
+  )
+
+  /** 重新選取或修改地址時，放棄還沒回來的圖釘反查，避免它晚到後蓋掉使用者的選擇 */
+  const cancelPinLookup = () => {
+    latestPinLookup.current += 1
+    setPinLookup(null)
+    setPinLookupFailed(false)
+  }
+
+  function movePin(location: Coordinates) {
+    const request = ++latestPinLookup.current
+    setPinLookup(location)
+    setPinLookupFailed(false)
+    addressSearch.addressAt(location).then(
+      (address) => {
+        if (request !== latestPinLookup.current) return
+        setPinLookup(null)
+        update({ address, location })
+        setPinAddressVersion((version) => version + 1)
+      },
+      () => {
+        if (request !== latestPinLookup.current) return
+        // 反查不到或失敗：不採用新位置，圖釘回到拖之前的位置，表單維持可以存檔
+        setPinLookup(null)
+        setPinLookupFailed(true)
+      },
+    )
+  }
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     setShowErrors(true)
-    if (validation.success && !submitting) onSubmit(validation.draft)
+    // 圖釘反查還沒回來時不送出：此時表單裡還是拖之前的地址與座標
+    if (validation.success && !submitting && !pinLookup) onSubmit(validation.draft)
   }
 
   /** 文字欄位的共用屬性：標示錯誤並以 aria-describedby 指向錯誤訊息 */
@@ -197,12 +241,20 @@ export function JobFormDialog({
 
           <div>
             <AddressSearchBox
+              key={pinAddressVersion}
               label="地址"
               placeholder="輸入地址並從建議中選取"
               defaultValue={values.address}
-              onSelect={({ address, location }) => update({ address, location })}
+              busy={pinLookup !== null}
+              onSelect={({ address, location }) => {
+                cancelPinLookup()
+                update({ address, location })
+              }}
               // 選取後又改了文字：先前選的地址與座標失效，需重新選取
-              onTextChange={() => update({ address: '', location: null })}
+              onTextChange={() => {
+                cancelPinLookup()
+                update({ address: '', location: null })
+              }}
               invalid={Boolean(errors.address)}
               describedBy={errors.address ? errorId('address') : undefined}
               missingApiKeyMessage="未設定 Google Maps 金鑰，無法搜尋地址，因此無法新增或更改職缺地點。"
@@ -210,13 +262,21 @@ export function JobFormDialog({
             <FieldError id={errorId('address')} message={errors.address} />
             {values.location && (
               <div className="mt-2">
-                <p className="mb-1 text-xs text-slate-500">可拖動圖釘微調職缺位置</p>
+                <p className="mb-1 text-xs text-slate-500">
+                  可拖動圖釘微調職缺位置，地址會換成圖釘所在位置的地址
+                </p>
                 <div className="h-56 overflow-hidden rounded-lg border border-slate-200">
                   <LocationPicker
-                    location={values.location}
-                    onLocationChange={(location) => update({ location })}
+                    // 反查期間圖釘先留在拖到的位置；失敗時換回原本的座標，圖釘跟著彈回
+                    location={pinLookup ?? values.location}
+                    onLocationChange={movePin}
                   />
                 </div>
+                {pinLookupFailed && (
+                  <p role="alert" className="mt-1 text-xs text-red-700">
+                    無法取得這個位置的地址，請再試一次
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -252,7 +312,7 @@ export function JobFormDialog({
           </button>
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || pinLookup !== null}
             className="rounded-md bg-emerald-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
           >
             {submitting ? text.submitting : text.submit}

@@ -21,6 +21,10 @@ export function useSearchCenter(geolocation: GeolocationService) {
   const [locating, setLocating] = useState(true)
   // 使用者拖曳後的地圖中心；有值時顯示「搜尋此區域」，按下才成為搜尋中心
   const [draggedMapCenter, setDraggedMapCenter] = useState<Coordinates | null>(null)
+  // 使用者把搜尋中心換成地址以外的來源幾次；地址搜尋框以它為 key，換了就重建成空白的框。
+  // 進入網頁時自動定位的結果不算：那時使用者可能正在框裡打字
+  const [addressBoxResets, setAddressBoxResets] = useState(0)
+  const clearAddressBox = () => setAddressBoxResets((count) => count + 1)
   // 只採用最後一次請求的結果：StrictMode 重複執行 effect、或連按按鈕時，較早的結果直接忽略
   const latestRequest = useRef(0)
 
@@ -58,6 +62,7 @@ export function useSearchCenter(geolocation: GeolocationService) {
   }, [locate])
 
   const returnToMyLocation = () => {
+    clearAddressBox()
     setLocating(true)
     return locate()
   }
@@ -71,6 +76,7 @@ export function useSearchCenter(geolocation: GeolocationService) {
   const searchThisArea = () => {
     if (!draggedMapCenter) return
     cancelPendingLocate()
+    clearAddressBox()
     changeSearchCenter({ source: 'mapCenter', coordinates: draggedMapCenter })
   }
 
@@ -90,5 +96,7 @@ export function useSearchCenter(geolocation: GeolocationService) {
     canSearchThisArea: draggedMapCenter !== null,
     searchThisArea,
     selectAddress,
+    /** 地址搜尋框的 key：搜尋中心換成地址以外的來源時改變，框內的選取的地址與打到一半的文字一起清掉 */
+    addressBoxKey: addressBoxResets,
   }
 }

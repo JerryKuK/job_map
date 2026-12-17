@@ -19,12 +19,21 @@ interface FakeAddressSearchOptions {
   readonly suggestFails?: boolean
   /** 選取建議、取得座標時失敗 */
   readonly resolveFails?: boolean
+  /**
+   * 以座標反查地址的行為；未指定時，座標與清單中某個地址相同就回傳該地址，
+   * 其餘回傳「假地址 緯度,經度」
+   */
+  readonly addressAt?: (location: Coordinates) => Promise<string>
 }
+
+/** 未指定反查行為時，清單以外的座標反查到的地址 */
+export const fakeAddressAt = (location: Coordinates) =>
+  `假地址 ${location.lat.toFixed(4)},${location.lng.toFixed(4)}`
 
 /** 建議文字包含輸入內容（忽略空白）的地址都列為建議 */
 export function fakeAddressSearch(
   addresses: readonly FakeAddress[],
-  { suggestFails = false, resolveFails = false }: FakeAddressSearchOptions = {},
+  { suggestFails = false, resolveFails = false, addressAt }: FakeAddressSearchOptions = {},
 ): AddressSearchService {
   const normalize = (text: string) => text.replace(/\s/g, '')
   return {
@@ -41,6 +50,15 @@ export function fakeAddressSearch(
       if (!entry) throw new Error(`沒有這個建議：${suggestion.id}`)
       return { address: entry.address, location: entry.location }
     },
+    addressAt:
+      addressAt ??
+      (async (location) => {
+        const entry = addresses.find(
+          (candidate) =>
+            candidate.location.lat === location.lat && candidate.location.lng === location.lng,
+        )
+        return entry ? entry.address : fakeAddressAt(location)
+      }),
   }
 }
 
@@ -50,6 +68,7 @@ export function missingApiKeyAddressSearch(): AddressSearchService {
     availability: 'missingApiKey',
     suggest: () => Promise.reject(new Error('尚未設定 Google Maps 金鑰')),
     resolve: () => Promise.reject(new Error('尚未設定 Google Maps 金鑰')),
+    addressAt: () => Promise.reject(new Error('尚未設定 Google Maps 金鑰')),
   }
 }
 

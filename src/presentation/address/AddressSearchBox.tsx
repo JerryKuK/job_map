@@ -25,6 +25,8 @@ export interface AddressSearchBoxProps {
   /** 表單驗證失敗時標示為錯誤，並以 describedBy 指向錯誤訊息 */
   readonly invalid?: boolean
   readonly describedBy?: string
+  /** 外部正在更新這個框的地址（例如表單拖動圖釘後反查地址）時標示為忙碌中 */
+  readonly busy?: boolean
   /** 未設定 Google Maps 金鑰而無法使用時的說明；表單用來補充「無法新增或更改職缺地點」 */
   readonly missingApiKeyMessage?: string
 }
@@ -42,6 +44,7 @@ export function AddressSearchBox({
   hideLabel = false,
   invalid = false,
   describedBy,
+  busy = false,
   missingApiKeyMessage = MISSING_API_KEY,
 }: AddressSearchBoxProps) {
   const { addressSearch } = useBrowserServices()
@@ -163,7 +166,7 @@ export function AddressSearchBox({
         aria-activedescendant={showList && activeIndex >= 0 ? optionId(activeIndex) : undefined}
         aria-invalid={invalid || undefined}
         aria-describedby={describedByIds || undefined}
-        aria-busy={resolving}
+        aria-busy={resolving || busy}
         value={text}
         placeholder={placeholder}
         // 沒有金鑰時一定搜不到，直接停用並在下方說明原因
