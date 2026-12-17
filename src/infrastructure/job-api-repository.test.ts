@@ -5,9 +5,9 @@ import { DEFAULT_LOCATION } from '../domain/coordinates'
 import type { JobDraft } from '../domain/job'
 import { givenStorageFull } from '../test/browser-storage'
 import { makeJob, northOfDefaultLocation } from '../test/job-fixtures'
+import { givenMockJobs, mockApiJob, mockApiJobs } from '../test/mock-api'
 import { createHttpClient } from './http-client'
 import { createApiJobRepository } from './job-api-repository'
-import { jobStore } from './mock-api/handlers'
 import { createLocalStorageJobStore } from './mock-api/local-storage-job-store'
 import { server } from './mock-api/node'
 
@@ -16,7 +16,7 @@ const repository = createApiJobRepository(createHttpClient())
 
 describe('經由模擬 API 查詢職缺', () => {
   beforeEach(() => {
-    jobStore.replaceAll([
+    givenMockJobs([
       makeJob({ id: 'ft-3km', location: northOfDefaultLocation(3), employmentTypes: ['fullTime'] }),
       makeJob({ id: 'pt-1km', location: northOfDefaultLocation(1), employmentTypes: ['partTime'] }),
       makeJob({
@@ -107,7 +107,7 @@ describe('經由模擬 API 新增職缺', () => {
     description: '負責沖煮咖啡',
   }
 
-  beforeEach(() => jobStore.replaceAll([]))
+  beforeEach(() => givenMockJobs([]))
 
   it('識別碼與刊登時間由 API 產生，回傳新增後的職缺', async () => {
     const before = Date.now()
@@ -155,7 +155,7 @@ describe('經由模擬 API 新增職缺', () => {
     await expect(repository.create({ ...draft, [field]: '   ' })).rejects.toMatchObject({
       cause: { response: { status: 400 } },
     })
-    expect(jobStore.getAll()).toEqual([])
+    expect(mockApiJobs()).toEqual([])
   })
 
   it('僱用類型與薪資不符規則時，模擬 API 拒絕新增', async () => {
@@ -175,7 +175,7 @@ describe('經由模擬 API 新增職缺', () => {
       await expect(
         repository.create({ ...draft, [field]: '字'.repeat(limit + 1) }),
       ).rejects.toMatchObject({ cause: { response: { status: 400 } } })
-      expect(jobStore.getAll()).toEqual([])
+      expect(mockApiJobs()).toEqual([])
 
       await expect(
         repository.create({ ...draft, [field]: '字'.repeat(limit) }),
@@ -202,7 +202,7 @@ describe('經由模擬 API 更新職缺', () => {
     description: '負責門市營運',
   }
 
-  beforeEach(() => jobStore.replaceAll([original]))
+  beforeEach(() => givenMockJobs([original]))
 
   it('以新內容取代原本的職缺，識別碼與刊登時間不變', async () => {
     const updated = await repository.update('job-1', draft)
@@ -242,21 +242,21 @@ describe('經由模擬 API 更新職缺', () => {
 
   it('更新不存在的職缺時拋出 JobNotFoundError，且不新增資料', async () => {
     await expect(repository.update('missing', draft)).rejects.toBeInstanceOf(JobNotFoundError)
-    expect(jobStore.getAll()).toEqual([original])
+    expect(mockApiJobs()).toEqual([original])
   })
 
   it('僱用類型與薪資不符規則時，模擬 API 拒絕更新且原資料不變', async () => {
     await expect(
       repository.update('job-1', { ...draft, employmentTypes: ['partTime'] }),
     ).rejects.toMatchObject({ cause: { response: { status: 400 } } })
-    expect(jobStore.findById('job-1')).toEqual(original)
+    expect(mockApiJob('job-1')).toEqual(original)
   })
 
   it('職稱超過字數上限時，模擬 API 拒絕更新且原資料不變', async () => {
     await expect(
       repository.update('job-1', { ...draft, title: '字'.repeat(101) }),
     ).rejects.toMatchObject({ cause: { response: { status: 400 } } })
-    expect(jobStore.findById('job-1')).toEqual(original)
+    expect(mockApiJob('job-1')).toEqual(original)
   })
 })
 
@@ -302,7 +302,7 @@ describe('瀏覽器儲存空間已滿而存不進去時', () => {
   let restoreStorage: () => void
 
   beforeEach(() => {
-    jobStore.replaceAll([original])
+    givenMockJobs([original])
     restoreStorage = givenStorageFull()
   })
 
@@ -315,7 +315,7 @@ describe('瀏覽器儲存空間已滿而存不進去時', () => {
     await expect(repository.delete('job-1')).rejects.toMatchObject(insufficientStorage)
     await expect(repository.resetAll()).rejects.toMatchObject(insufficientStorage)
 
-    expect(jobStore.getAll()).toEqual([original])
+    expect(mockApiJobs()).toEqual([original])
   })
 
   it('讀取不受影響', async () => {

@@ -13,6 +13,16 @@ export function givenMockJobs(jobs: readonly Job[]) {
   jobStore.replaceAll(jobs)
 }
 
+/** 模擬 API 目前保存的全部職缺 */
+export function mockApiJobs(): readonly Job[] {
+  return jobStore.getAll()
+}
+
+/** 模擬 API 目前保存的指定職缺；找不到時為 undefined */
+export function mockApiJob(id: string): Job | undefined {
+  return jobStore.findById(id)
+}
+
 /** 設定模擬 API 的回應延遲（測試預設為 0） */
 export function setMockApiDelay(ms: number) {
   updateMockApiSettings({ delayMs: ms })
@@ -46,8 +56,8 @@ export function givenSearchApiUsesRadius(radiusKm: number) {
 export function givenSearchFailsFor(employmentFilter: EmploymentFilter) {
   server.use(
     http.get('/api/jobs', ({ request }) => {
-      const params = new URL(request.url).searchParams
-      if (params.get('employmentFilter') !== employmentFilter) return undefined
+      const query = parseJobSearchParams(new URL(request.url).searchParams)
+      if (query?.employmentFilter !== employmentFilter) return undefined
       return HttpResponse.json({ message: '模擬的伺服器錯誤' }, { status: 500 })
     }),
   )
