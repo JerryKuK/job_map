@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { failureMessage } from '../errors/failure-message'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { TestPanelSection } from './TestPanelSection'
-import { useResetJobs } from './use-reset-jobs'
+import { useResetJobs } from '../jobs/job-cache'
 
 /** 測試面板的「重設資料」：只還原職缺，搜尋範圍與分頁等設定保持不變 */
 export function ResetDataSection() {

@@ -1,7 +1,7 @@
 import type { Job } from '../../domain/job'
 import { failureMessage } from '../errors/failure-message'
 import { JobFormDialog } from './JobFormDialog'
-import { useCreateJob } from './use-create-job'
+import { useCreateJob } from './job-cache'
 
 interface CreateJobDialogProps {
   /** 新增成功且清單已重新查詢後呼叫 */

@@ -1,20 +1,15 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useRef, type KeyboardEvent, type ReactNode } from 'react'
 import type { JobSearchQuery } from '../../application/job-search-query'
 import { EMPLOYMENT_FILTERS, type EmploymentFilter } from '../../domain/job-search'
 import { EMPLOYMENT_FILTER_LABELS } from '../employment-type-display'
-import { useJobRepository } from './job-repository-context'
-import { jobSearchOptions } from './use-job-search'
+import { useJobSearch } from './job-cache'
 
 /**
  * 各分頁的筆數（由 API 回傳）。與清單共用同一個 query key，不會多發請求；
  * 但這個 observer 在新查詢載入時保留上一份結果，切換分頁時筆數才不會閃掉。
  */
 function useEmploymentFilterCounts(query: JobSearchQuery) {
-  const { data } = useQuery({
-    ...jobSearchOptions(useJobRepository(), query),
-    placeholderData: keepPreviousData,
-  })
+  const { data } = useJobSearch(query, { keepPrevious: true })
   return data?.counts
 }
 

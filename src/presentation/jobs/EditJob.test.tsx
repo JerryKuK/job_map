@@ -5,7 +5,7 @@ import { storedJob } from '../../test/browser-storage'
 import { TAIPEI_STATION_ADDRESS } from '../../test/fake-address-search'
 import { dragFakeMapTo, dragFakePinTo } from '../../test/fake-map-actions'
 import { makeJob, northOfDefaultLocation } from '../../test/job-fixtures'
-import { givenMockJobs, givenWriteFailure } from '../../test/mock-api'
+import { givenMockJobs, givenSearchFailsFor, givenWriteFailure } from '../../test/mock-api'
 import { renderApp } from '../../test/render-app'
 
 const storeManager = makeJob({
@@ -226,6 +226,22 @@ describe('編輯後不在搜尋範圍內或不符合目前分頁', () => {
     await user.click(within(confirm).getByRole('button', { name: '確定刪除' }))
 
     await waitFor(() => expect(map).not.toHaveTextContent('地圖查看'))
+  })
+
+  it('無法查詢「全部」分頁而分辨不出原因時，以「不在目前搜尋範圍內」提示', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([storeManager, nearby])
+    renderApp()
+    await user.click(await screen.findByRole('tab', { name: /打工/ }))
+    await waitFor(async () => expect(await listedTitles()).toEqual(['門市店長']))
+    givenSearchFailsFor('all')
+
+    const form = await openEditForm(user, '門市店長')
+    await user.click(within(form).getByRole('checkbox', { name: '打工' }))
+    await user.click(within(form).getByRole('button', { name: '儲存' }))
+
+    expect(await screen.findByText('已更新，但不在目前搜尋範圍內')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('不符合目前分頁：關閉詳情並顯示提示，「前往查看」切到「全部」並選取該職缺', async () => {

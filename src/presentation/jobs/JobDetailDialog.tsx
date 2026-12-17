@@ -8,8 +8,7 @@ import { useModalLayer } from '../shared/use-modal-layer'
 import { EditJobDialog } from './EditJobDialog'
 import { formatPostedAt } from './format'
 import { EmploymentTypeBadges, SalaryLines } from './JobEmploymentDetails'
-import { useDeleteJob } from './use-delete-job'
-import { useJobDetail } from './use-job-detail'
+import { useDeleteJob, useJobDetail } from './job-cache'
 
 /**
  * 讀取最新內容失敗：依失敗種類顯示共用的錯誤訊息並提供「重試」；

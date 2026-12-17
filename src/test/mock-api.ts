@@ -43,3 +43,14 @@ export function givenSearchApiUsesRadius(radiusKm: number) {
     }),
   )
 }
+
+/** 讓模擬 API 只有查詢指定分頁的職缺時回應伺服器錯誤，其他請求照常 */
+export function givenSearchFailsFor(employmentFilter: EmploymentFilter) {
+  server.use(
+    http.get('/api/jobs', ({ request }) => {
+      const params = new URL(request.url).searchParams
+      if (params.get('employmentFilter') !== employmentFilter) return undefined
+      return HttpResponse.json({ message: '模擬的伺服器錯誤' }, { status: 500 })
+    }),
+  )
+}
