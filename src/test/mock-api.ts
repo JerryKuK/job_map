@@ -1,8 +1,11 @@
 // 測試用來控制模擬 API 的輔助函式（每個測試結束後由 setup.ts 還原）
+import { http, HttpResponse } from 'msw/http'
 import type { ReadFailureMode, WriteFailureMode } from '../application/failure-simulation'
 import type { Job } from '../domain/job'
+import { searchJobs, type EmploymentFilter } from '../domain/job-search'
 import { updateMockApiSettings } from '../infrastructure/mock-api/config'
 import { jobStore } from '../infrastructure/mock-api/handlers'
+import { server } from '../infrastructure/mock-api/node'
 
 /** 把模擬 API 的職缺換成指定資料 */
 export function givenMockJobs(jobs: readonly Job[]) {
@@ -22,4 +25,21 @@ export function givenReadFailure(mode: ReadFailureMode) {
 /** 設定模擬 API 對「寫入」（POST／PUT／DELETE 與重設資料）的回應方式 */
 export function givenWriteFailure(mode: WriteFailureMode) {
   updateMockApiSettings({ write: mode })
+}
+
+/**
+ * 讓模擬 API 查詢職缺時不理會請求的搜尋範圍，一律以 radiusKm 公里篩選。
+ * 用來確認畫面依 API 的回應判斷結果，而不是自己在前端重算距離（ADR 0001）。
+ */
+export function givenSearchApiUsesRadius(radiusKm: number) {
+  server.use(
+    http.get('/api/jobs', ({ request }) => {
+      const params = new URL(request.url).searchParams
+      const center = { lat: Number(params.get('lat')), lng: Number(params.get('lng')) }
+      const employmentFilter = params.get('employmentType') as EmploymentFilter
+      return HttpResponse.json(
+        searchJobs(jobStore.getAll(), { center, radiusKm, employmentFilter }),
+      )
+    }),
+  )
 }

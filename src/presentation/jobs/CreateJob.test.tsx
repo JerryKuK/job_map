@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { TAIPEI_STATION_ADDRESS } from '../../test/fake-address-search'
 import { dragFakePinTo } from '../../test/fake-map-actions'
 import { makeJob, northOfDefaultLocation } from '../../test/job-fixtures'
-import { givenMockJobs, givenWriteFailure } from '../../test/mock-api'
+import { givenMockJobs, givenSearchApiUsesRadius, givenWriteFailure } from '../../test/mock-api'
 import { renderApp } from '../../test/render-app'
 
 async function listedTitles() {
@@ -296,6 +296,40 @@ describe('新增後不在搜尋範圍內', () => {
 
     expect(screen.queryByText('已新增，但不在目前搜尋範圍內')).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: '假地圖' })).toHaveTextContent('地圖移到 咖啡師')
+  })
+})
+
+describe('存檔後依 API 的查詢結果判斷是否提示', () => {
+  it('API 重新查詢的清單含新職缺時不提示，即使與搜尋中心的距離超過搜尋範圍', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([])
+    givenSearchApiUsesRadius(10)
+    renderApp()
+
+    const form = await openCreateForm(user)
+    await fillValidPartTimeJob(user, form)
+    await dragFakePinTo(user, northOfDefaultLocation(8))
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    expect(await listedTitles()).toEqual(['咖啡師'])
+    expect(screen.getByRole('region', { name: '假地圖' })).toHaveTextContent('地圖移到 咖啡師')
+    expect(screen.queryByText(/已新增，但/)).not.toBeInTheDocument()
+  })
+
+  it('API 的「全部」結果也不含新職缺時，提示不在搜尋範圍內，即使距離在搜尋範圍內', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([])
+    givenSearchApiUsesRadius(1)
+    renderApp()
+    await user.click(await screen.findByRole('tab', { name: /正職/ }))
+
+    const form = await openCreateForm(user)
+    await fillValidPartTimeJob(user, form)
+    await dragFakePinTo(user, northOfDefaultLocation(3))
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+
+    expect(await screen.findByText('已新增，但不在目前搜尋範圍內')).toBeInTheDocument()
   })
 })
 

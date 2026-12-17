@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { JobSearchQuery } from '../../application/job-search-query'
 import { EMPLOYMENT_FILTERS, type EmploymentFilter } from '../../domain/job-search'
 import { useJobRepository } from './job-repository-context'
-import { jobKeys } from './use-job-search'
+import { jobSearchOptions } from './use-job-search'
 
 const FILTER_LABELS: Record<EmploymentFilter, string> = {
   all: '全部',
@@ -15,10 +15,8 @@ const FILTER_LABELS: Record<EmploymentFilter, string> = {
  * 但這個 observer 在新查詢載入時保留上一份結果，切換分頁時筆數才不會閃掉。
  */
 function useEmploymentFilterCounts(query: JobSearchQuery) {
-  const repository = useJobRepository()
   const { data } = useQuery({
-    queryKey: jobKeys.list(query),
-    queryFn: ({ signal }) => repository.search(query, { signal }),
+    ...jobSearchOptions(useJobRepository(), query),
     placeholderData: keepPreviousData,
   })
   return data?.counts

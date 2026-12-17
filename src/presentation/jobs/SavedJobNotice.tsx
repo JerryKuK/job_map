@@ -1,13 +1,16 @@
-interface OutOfSearchAreaNoticeProps {
-  /** 提示文字，例如「已新增，但不在目前搜尋範圍內」 */
+interface SavedJobNoticeProps {
+  /** 提示文字，例如「已新增，但不在目前搜尋範圍內」或「已更新，但不符合目前分頁」 */
   readonly message: string
-  /** 讓地圖移到該職缺 */
+  /** 前往查看該職缺 */
   readonly onView: () => void
   readonly onDismiss: () => void
 }
 
-/** 存檔後的職缺不在目前搜尋範圍內時的提示；搜尋中心與搜尋範圍維持不變 */
-export function OutOfSearchAreaNotice({ message, onView, onDismiss }: OutOfSearchAreaNoticeProps) {
+/**
+ * 存檔後的職缺不在目前清單中時的提示：不在搜尋範圍內，或不符合目前分頁。
+ * 搜尋中心、搜尋範圍與分頁都維持不變，由使用者按「前往查看」決定是否查看。
+ */
+export function SavedJobNotice({ message, onView, onDismiss }: SavedJobNoticeProps) {
   return (
     <div
       role="status"
