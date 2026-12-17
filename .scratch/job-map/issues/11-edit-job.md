@@ -4,7 +4,7 @@
 
 **Blocked by:** 10
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] 詳情中有編輯入口，編輯與新增共用同一個表單
 - [x] 表單預先帶入該職缺現有的內容，包含地址與圖釘位置

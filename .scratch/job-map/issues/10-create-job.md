@@ -4,7 +4,7 @@
 
 **Blocked by:** 07, 09
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] 桌面版表單為彈出視窗，手機版為全螢幕頁
 - [x] 可勾選正職、打工或兩者；未勾選任何一個時不可送出並顯示提示

@@ -4,7 +4,7 @@
 
 **Blocked by:** 10, 12
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Axios 逾時設為 8 秒
 - [x] 前端把失敗歸類為伺服器錯誤、斷線、逾時、格式錯誤四種

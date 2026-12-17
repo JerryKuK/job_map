@@ -4,7 +4,7 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] 寬度 768px 以上為左側清單、右側地圖並排
 - [x] 寬度低於 768px 為全螢幕地圖，清單在可上拉與收合的底部面板中
