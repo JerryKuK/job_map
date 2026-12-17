@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { EMPLOYMENT_TYPES, SALARY_KIND_OF, type JobDraft, type SalaryKind } from '../../domain/job'
 import { AddressSearchBox } from '../address/AddressSearchBox'
@@ -197,7 +197,10 @@ export function JobFormDialog({
               <FieldError id={errorId('employmentTypes')} message={errors.employmentTypes} />
             </fieldset>
 
-            {EMPLOYMENT_TYPES.map((type) => values[type] && salaryRange(SALARY_KIND_OF[type]))}
+            {EMPLOYMENT_TYPES.map(
+              (type) =>
+                values[type] && <Fragment key={type}>{salaryRange(SALARY_KIND_OF[type])}</Fragment>,
+            )}
 
             <div>
               <AddressSearchBox

@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { storedJob } from '../../test/browser-storage'
 import { TAIPEI_STATION_ADDRESS } from '../../test/fake-address-search'
 import { dragFakePinTo } from '../../test/fake-map-actions'
@@ -35,6 +35,25 @@ async function openEditForm(user: UserEvent, title: string) {
 }
 
 describe('編輯職缺', () => {
+  // React 對同一處缺 key 的警告只發一次（模組層級去重），因此此測試放在最前面
+  it('開啟編輯表單時不出現 React 清單 key 警告', async () => {
+    const consoleError = vi.spyOn(console, 'error')
+    try {
+      const user = userEvent.setup()
+      givenMockJobs([storeManager])
+      renderApp()
+
+      await openEditForm(user, '門市店長')
+
+      const keyWarnings = consoleError.mock.calls.filter((args) =>
+        args.some((arg) => typeof arg === 'string' && arg.includes('unique "key" prop')),
+      )
+      expect(keyWarnings).toEqual([])
+    } finally {
+      consoleError.mockRestore()
+    }
+  })
+
   it('從詳情進入編輯，表單帶入現有內容、地址與圖釘位置', async () => {
     const user = userEvent.setup()
     givenMockJobs([storeManager])
