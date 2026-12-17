@@ -77,6 +77,25 @@ export function createHandlers(store: JobStore) {
       return HttpResponse.json(job, { status: 201 })
     }),
 
+    // 更新職缺：PUT /api/jobs/:id，整筆取代內容；識別碼與刊登時間沿用原本的值，成功回 200 與更新後的職缺
+    http.put<{ id: string }>('/api/jobs/:id', async ({ params, request }) => {
+      await delay(mockApiConfig.delayMs)
+
+      const existing = store.findById(params.id)
+      if (!existing) {
+        return HttpResponse.json({ message: '找不到這筆職缺' }, { status: 404 })
+      }
+      // jobDraftSchema 會略過請求中多帶的 id、postedAt，不讓它們被改動
+      const draft = jobDraftSchema.safeParse(await request.json().catch(() => undefined))
+      if (!draft.success) {
+        return HttpResponse.json({ message: '職缺內容不正確' }, { status: 400 })
+      }
+      // 整筆取代：未勾選的僱用類型對應的薪資不會從舊資料殘留
+      const job: Job = { id: existing.id, ...draft.data, postedAt: existing.postedAt }
+      store.replace(job)
+      return HttpResponse.json(job)
+    }),
+
     // 刪除職缺：DELETE /api/jobs/:id，成功回 204
     http.delete<{ id: string }>('/api/jobs/:id', async ({ params }) => {
       await delay(mockApiConfig.delayMs)

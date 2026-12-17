@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { JobNotFoundError } from '../../application/errors'
 import type { Job } from '../../domain/job'
 import { ConfirmDialog } from './ConfirmDialog'
+import { EditJobDialog } from './EditJobDialog'
 import {
   EMPLOYMENT_TYPE_BADGE_STYLES,
   EMPLOYMENT_TYPE_LABELS,
@@ -32,31 +33,43 @@ interface JobDetailDialogProps {
   /** 從清單點開的職缺；詳情會再向 API 取得最新內容 */
   readonly job: Job
   readonly onClose: () => void
+  /** 編輯存檔成功（清單與詳情已重新查詢）後呼叫 */
+  readonly onUpdated?: (job: Job) => void
 }
 
 /**
- * 職缺詳情（置中的彈出視窗）；底部的操作列放刪除，之後的編輯入口也加在這裡。
+ * 職缺詳情（置中的彈出視窗）；底部的操作列放編輯與刪除。編輯時以編輯表單取代詳情，存檔或取消後回到詳情。
  * 以 portal 渲染在 body 底下：清單面板自成層疊環境，留在裡面會被齒輪按鈕等浮動元件蓋過。
  */
-export function JobDetailDialog({ job: initialJob, onClose }: JobDetailDialogProps) {
+export function JobDetailDialog({ job: initialJob, onClose, onUpdated }: JobDetailDialogProps) {
   const titleId = useId()
   const { data: job = initialJob, error: loadError } = useJobDetail(initialJob)
   const deleteJob = useDeleteJob()
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
 
-  // 按 Esc 關閉；確認框開著時由確認框自己處理 Esc
+  // 按 Esc 關閉；確認框或編輯表單開著時不關閉詳情
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !isConfirmingDelete) onClose()
+      if (event.key === 'Escape' && !isConfirmingDelete && !isEditing) onClose()
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [onClose, isConfirmingDelete])
+  }, [onClose, isConfirmingDelete, isEditing])
 
   function handleConfirmDelete() {
     setIsConfirmingDelete(false)
     // 清單重新查詢完成後才關閉詳情，被刪除的職缺會同時從清單消失
     deleteJob.mutate(job.id, { onSuccess: onClose })
+  }
+
+  function handleUpdated(updated: Job) {
+    setIsEditing(false)
+    onUpdated?.(updated)
+  }
+
+  if (isEditing) {
+    return <EditJobDialog job={job} onUpdated={handleUpdated} onClose={() => setIsEditing(false)} />
   }
 
   return createPortal(
@@ -115,9 +128,16 @@ export function JobDetailDialog({ job: initialJob, onClose }: JobDetailDialogPro
           </section>
         </div>
 
-        {/* 操作列：工單 10、11 的「編輯」入口加在刪除旁邊 */}
         <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 p-4">
           {deleteJob.error && <DeleteErrorMessage error={deleteJob.error} />}
+          <button
+            type="button"
+            onClick={() => setIsEditing(true)}
+            disabled={deleteJob.isPending}
+            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            編輯
+          </button>
           <button
             type="button"
             onClick={() => setIsConfirmingDelete(true)}

@@ -4,7 +4,6 @@ import type { JobRepository } from '../application/job-repository'
 import { createDefaultJobSearchQuery } from '../application/job-search-query'
 import type { MapFocus } from '../application/map-view'
 import type { Job } from '../domain/job'
-import { isWithinSearchArea } from '../domain/job-search'
 import type { SearchPreferencesStore } from '../application/search-preferences'
 import { AddressSearchBox } from './address/AddressSearchBox'
 import { BrowserServicesContext, type BrowserServices } from './browser-services'
@@ -13,6 +12,12 @@ import { EmploymentTabs } from './jobs/EmploymentTabs'
 import { JobList } from './jobs/JobList'
 import { JobRepositoryContext } from './jobs/job-repository-context'
 import { OutOfSearchAreaNotice } from './jobs/OutOfSearchAreaNotice'
+import {
+  hiddenReasonOf,
+  savedJobNoticeMessage,
+  type SaveAction,
+  type SavedJobNotice,
+} from './jobs/saved-job-notice'
 import { JobListPanel } from './layout/JobListPanel'
 import { JobMapPanel } from './map/JobMapPanel'
 import { MapLegend } from './map/MapLegend'
@@ -55,26 +60,39 @@ export function App({
   const [isListExpanded, setIsListExpanded] = useState(true)
 
   const [isCreatingJob, setIsCreatingJob] = useState(false)
-  // 剛存檔但不在目前搜尋範圍內的職缺；有值時顯示提示與「前往查看」
-  const [outOfAreaJob, setOutOfAreaJob] = useState<Job | null>(null)
+  // 剛存檔但不在目前清單中（不在搜尋範圍內或不符合目前分頁）的職缺；有值時顯示提示與「前往查看」
+  const [savedJobNotice, setSavedJobNotice] = useState<SavedJobNotice | null>(null)
   // 「前往查看」要地圖移過去的位置；不改變搜尋中心與搜尋範圍
   const [mapFocus, setMapFocus] = useState<MapFocus | null>(null)
 
-  // 新增成功（清單已重新查詢）：在搜尋範圍內就選取它，讓清單捲到該筆、地圖移到標記；
-  // 不在範圍內則維持搜尋中心與搜尋範圍，改以提示告知
-  function handleJobCreated(job: Job) {
-    setIsCreatingJob(false)
-    if (isWithinSearchArea(job.location, query)) {
-      setOutOfAreaJob(null)
+  // 新增或編輯成功（清單已重新查詢）：出現在目前清單就選取它，讓清單捲到該筆、地圖移到標記；
+  // 不在清單中則維持搜尋中心、搜尋範圍與分頁，改以提示告知原因。回傳是否出現在目前清單
+  function handleJobSaved(job: Job, action: SaveAction): boolean {
+    const reason = hiddenReasonOf(job, query)
+    if (reason === null) {
+      setSavedJobNotice(null)
       setSelectedJobId(job.id)
-    } else {
-      setOutOfAreaJob(job)
+      return true
     }
+    setSavedJobNotice({ job, action, reason })
+    return false
   }
 
-  function viewOutOfAreaJob(job: Job) {
-    setOutOfAreaJob(null)
-    setMapFocus({ location: job.location, label: job.title })
+  function handleJobCreated(job: Job) {
+    setIsCreatingJob(false)
+    handleJobSaved(job, 'created')
+  }
+
+  // 「前往查看」：不在搜尋範圍內時只把地圖移過去；不符合目前分頁時切到「全部」並選取它
+  function viewSavedJob({ job, reason }: SavedJobNotice) {
+    setSavedJobNotice(null)
+    if (reason === 'outOfSearchArea') {
+      setMapFocus({ location: job.location, label: job.title })
+      return
+    }
+    updatePreferences({ employmentFilter: 'all' })
+    setSelectedJobId(job.id)
+    setIsListExpanded(true)
   }
 
   // 點地圖標記：手機版面板若收合就先展開，清單才能捲到並顯示該筆
@@ -127,7 +145,12 @@ export function App({
                 </>
               }
             >
-              <JobList query={query} selectedJobId={selectedJobId} onSelectJob={setSelectedJobId} />
+              <JobList
+                query={query}
+                selectedJobId={selectedJobId}
+                onSelectJob={setSelectedJobId}
+                onJobUpdated={(job) => handleJobSaved(job, 'updated')}
+              />
             </JobListPanel>
             <section aria-label="地圖" className="relative min-h-0 flex-1">
               <JobMapPanel
@@ -151,11 +174,11 @@ export function App({
                     {searchCenterControl.canSearchThisArea && (
                       <SearchThisAreaButton onClick={searchCenterControl.searchThisArea} />
                     )}
-                    {outOfAreaJob && (
+                    {savedJobNotice && (
                       <OutOfSearchAreaNotice
-                        message="已新增，但不在目前搜尋範圍內"
-                        onView={() => viewOutOfAreaJob(outOfAreaJob)}
-                        onDismiss={() => setOutOfAreaJob(null)}
+                        message={savedJobNoticeMessage(savedJobNotice)}
+                        onView={() => viewSavedJob(savedJobNotice)}
+                        onDismiss={() => setSavedJobNotice(null)}
                       />
                     )}
                   </div>

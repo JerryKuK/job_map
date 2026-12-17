@@ -31,10 +31,12 @@ interface JobListProps {
   readonly selectedJobId?: string | null
   /** 點清單某一筆時呼叫（同時開啟詳情），讓地圖移到該標記 */
   readonly onSelectJob?: (jobId: string) => void
+  /** 在詳情中編輯存檔成功後呼叫；回傳該職缺是否仍在目前清單中，不在時關閉詳情讓提示露出 */
+  readonly onJobUpdated?: (job: Job) => boolean
 }
 
 /** 依查詢條件顯示職缺清單（載入中、查無職缺、清單三種狀態） */
-export function JobList({ query, selectedJobId = null, onSelectJob }: JobListProps) {
+export function JobList({ query, selectedJobId = null, onSelectJob, onJobUpdated }: JobListProps) {
   const { data, isPending, isError } = useJobSearch(query)
   const [detailJob, setDetailJob] = useState<Job | null>(null)
 
@@ -58,7 +60,16 @@ export function JobList({ query, selectedJobId = null, onSelectJob }: JobListPro
           />
         ))}
       </ul>
-      {detailJob && <JobDetailDialog job={detailJob} onClose={() => setDetailJob(null)} />}
+      {detailJob && (
+        <JobDetailDialog
+          job={detailJob}
+          onClose={() => setDetailJob(null)}
+          onUpdated={(job) => {
+            const stillListed = onJobUpdated?.(job) ?? true
+            if (!stillListed) setDetailJob(null)
+          }}
+        />
+      )}
     </>
   )
 }

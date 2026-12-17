@@ -1,0 +1,238 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { storedJob } from '../../test/browser-storage'
+import { TAIPEI_STATION_ADDRESS } from '../../test/fake-address-search'
+import { dragFakePinTo } from '../../test/fake-map-actions'
+import { makeJob, northOfDefaultLocation } from '../../test/job-fixtures'
+import { givenMockJobs, givenUpdateJobFailsOnce } from '../../test/mock-api'
+import { renderApp } from '../../test/render-app'
+
+const storeManager = makeJob({
+  id: 'b',
+  title: '門市店長',
+  companyName: '大安餐飲有限公司',
+  location: northOfDefaultLocation(1),
+  employmentTypes: ['fullTime', 'partTime'],
+  address: '台北市大安區忠孝東路四段 1 號',
+  description: '負責門市營運與排班',
+})
+
+async function listedTitles() {
+  const list = await screen.findByRole('list', { name: '職缺清單' })
+  return within(list)
+    .queryAllByRole('listitem')
+    .map((item) => within(item).getByRole('heading').textContent)
+}
+
+/** 在清單中點開指定職稱的詳情，再按「編輯」，回傳編輯表單 */
+async function openEditForm(user: UserEvent, title: string) {
+  const list = await screen.findByRole('list', { name: '職缺清單' })
+  await user.click(within(list).getByRole('button', { name: new RegExp(title) }))
+  const detail = await screen.findByRole('dialog', { name: title })
+  await user.click(within(detail).getByRole('button', { name: '編輯' }))
+  return screen.getByRole('dialog', { name: '編輯職缺' })
+}
+
+describe('編輯職缺', () => {
+  it('從詳情進入編輯，表單帶入現有內容、地址與圖釘位置', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([storeManager])
+    renderApp()
+
+    const form = await openEditForm(user, '門市店長')
+
+    expect(within(form).getByRole('textbox', { name: '職稱' })).toHaveValue('門市店長')
+    expect(within(form).getByRole('textbox', { name: '公司名稱' })).toHaveValue('大安餐飲有限公司')
+    expect(within(form).getByRole('checkbox', { name: '正職' })).toBeChecked()
+    expect(within(form).getByRole('checkbox', { name: '打工' })).toBeChecked()
+    expect(within(form).getByRole('textbox', { name: '月薪最低' })).toHaveValue('32000')
+    expect(within(form).getByRole('textbox', { name: '月薪最高' })).toHaveValue('45000')
+    expect(within(form).getByRole('textbox', { name: '時薪最低' })).toHaveValue('190')
+    expect(within(form).getByRole('textbox', { name: '時薪最高' })).toHaveValue('220')
+    expect(within(form).getByRole('combobox', { name: '地址' })).toHaveValue(
+      '台北市大安區忠孝東路四段 1 號',
+    )
+    expect(within(form).getByRole('region', { name: '假選位置地圖' })).toHaveTextContent(
+      '圖釘位置 25.0568,121.5170',
+    )
+    expect(within(form).getByRole('textbox', { name: '描述' })).toHaveValue('負責門市營運與排班')
+    expect(within(form).getByRole('button', { name: '儲存' })).toBeInTheDocument()
+  })
+
+  it('存檔成功後回到詳情，清單、地圖與詳情都顯示更新後的內容', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([storeManager])
+    renderApp()
+
+    const form = await openEditForm(user, '門市店長')
+    const title = within(form).getByRole('textbox', { name: '職稱' })
+    await user.clear(title)
+    await user.type(title, '資深店長')
+    await user.click(within(form).getByRole('button', { name: '儲存' }))
+
+    const detail = await screen.findByRole('dialog', { name: '資深店長' })
+    expect(within(detail).getByText('大安餐飲有限公司')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: '編輯職缺' })).not.toBeInTheDocument()
+    expect(await listedTitles()).toEqual(['資深店長'])
+    const map = screen.getByRole('region', { name: '假地圖' })
+    expect(
+      within(map).getByRole('button', { name: '標記 資深店長（兩者皆是）' }),
+    ).toBeInTheDocument()
+  })
+
+  it('取消打工後存檔，時薪區間被移除，詳情只剩月薪', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([storeManager])
+    renderApp()
+
+    const form = await openEditForm(user, '門市店長')
+    await user.click(within(form).getByRole('checkbox', { name: '打工' }))
+    await user.click(within(form).getByRole('button', { name: '儲存' }))
+
+    const detail = await screen.findByRole('dialog', { name: '門市店長' })
+    await waitFor(() => expect(within(detail).queryByText(/時薪/)).not.toBeInTheDocument())
+    expect(within(detail).getByText('月薪 32,000–45,000 元')).toBeInTheDocument()
+    expect(within(detail).queryByText('打工')).not.toBeInTheDocument()
+    const stored = storedJob('b')
+    expect(stored?.employmentTypes).toEqual(['fullTime'])
+    expect(stored?.salary).not.toHaveProperty('hourly')
+    // 再次編輯時，打工與時薪欄位不會帶回舊值
+    await user.click(within(detail).getByRole('button', { name: '編輯' }))
+    const again = screen.getByRole('dialog', { name: '編輯職缺' })
+    expect(within(again).getByRole('checkbox', { name: '打工' })).not.toBeChecked()
+    await user.click(within(again).getByRole('checkbox', { name: '打工' }))
+    expect(within(again).getByRole('textbox', { name: '時薪最低' })).toHaveValue('')
+  })
+
+  it('可重新選取地址並拖動圖釘更正地點', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([storeManager])
+    renderApp()
+
+    const form = await openEditForm(user, '門市店長')
+    const address = within(form).getByRole('combobox', { name: '地址' })
+    await user.clear(address)
+    await user.type(address, '台北車站')
+    await user.click(await within(form).findByRole('option', { name: /台北車站/ }))
+    expect(within(form).getByRole('region', { name: '假選位置地圖' })).toHaveTextContent(
+      '圖釘位置 25.0478,121.5170',
+    )
+    await dragFakePinTo(user, northOfDefaultLocation(2))
+    await user.click(within(form).getByRole('button', { name: '儲存' }))
+
+    const detail = await screen.findByRole('dialog', { name: '門市店長' })
+    expect(await within(detail).findByText(TAIPEI_STATION_ADDRESS.address)).toBeInTheDocument()
+    expect(storedJob('b')?.location).toEqual(northOfDefaultLocation(2))
+  })
+
+  it('取消編輯回到詳情，內容不變', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([storeManager])
+    renderApp()
+
+    const form = await openEditForm(user, '門市店長')
+    await user.clear(within(form).getByRole('textbox', { name: '職稱' }))
+    await user.click(within(form).getByRole('button', { name: '取消' }))
+
+    expect(screen.getByRole('dialog', { name: '門市店長' })).toBeInTheDocument()
+    expect(storedJob('b')).toEqual(storeManager)
+  })
+})
+
+describe('編輯後不在搜尋範圍內或不符合目前分頁', () => {
+  const nearby = makeJob({ id: 'a', title: '既有職缺', location: northOfDefaultLocation(2) })
+
+  it('不在搜尋範圍內：關閉詳情並顯示提示，「前往查看」讓地圖移到該職缺，搜尋中心與範圍不變', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([storeManager, nearby])
+    renderApp()
+
+    const form = await openEditForm(user, '門市店長')
+    await dragFakePinTo(user, northOfDefaultLocation(8))
+    await user.click(within(form).getByRole('button', { name: '儲存' }))
+
+    const message = await screen.findByText('已更新，但不在目前搜尋範圍內')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await listedTitles()).toEqual(['既有職缺'])
+    const map = screen.getByRole('region', { name: '假地圖' })
+    expect(map).toHaveTextContent('搜尋範圍圓 圓心 25.0478,121.5170 半徑 5 公里')
+
+    const notice = message.closest<HTMLElement>('[role="status"]')!
+    await user.click(within(notice).getByRole('button', { name: '前往查看' }))
+
+    expect(map).toHaveTextContent('地圖查看 門市店長 25.1197,121.5170')
+    expect(map).toHaveTextContent('搜尋範圍圓 圓心 25.0478,121.5170 半徑 5 公里')
+    expect(screen.queryByText('已更新，但不在目前搜尋範圍內')).not.toBeInTheDocument()
+  })
+
+  it('不符合目前分頁：關閉詳情並顯示提示，「前往查看」切到「全部」並選取該職缺', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([storeManager, nearby])
+    renderApp()
+    await user.click(await screen.findByRole('tab', { name: /打工/ }))
+    await waitFor(async () => expect(await listedTitles()).toEqual(['門市店長']))
+
+    const form = await openEditForm(user, '門市店長')
+    await user.click(within(form).getByRole('checkbox', { name: '打工' }))
+    await user.click(within(form).getByRole('button', { name: '儲存' }))
+
+    const message = await screen.findByText('已更新，但不符合目前分頁')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByText(/不在目前搜尋範圍內/)).not.toBeInTheDocument()
+
+    const notice = message.closest<HTMLElement>('[role="status"]')!
+    await user.click(within(notice).getByRole('button', { name: '前往查看' }))
+
+    expect(screen.getByRole('tab', { name: /全部/ })).toHaveAttribute('aria-selected', 'true')
+    await waitFor(async () => expect(await listedTitles()).toEqual(['門市店長', '既有職缺']))
+    const list = screen.getByRole('list', { name: '職缺清單' })
+    expect(list.querySelector('[aria-current="true"]')).toHaveTextContent('門市店長')
+    expect(screen.getByRole('region', { name: '假地圖' })).toHaveTextContent('地圖移到 門市店長')
+    expect(screen.queryByText('已更新，但不符合目前分頁')).not.toBeInTheDocument()
+  })
+})
+
+describe('編輯職缺的驗證', () => {
+  it('與新增相同：清空必填欄位時不可存檔並顯示提示', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([storeManager])
+    renderApp()
+
+    const form = await openEditForm(user, '門市店長')
+    await user.clear(within(form).getByRole('textbox', { name: '職稱' }))
+    const max = within(form).getByRole('textbox', { name: '時薪最高' })
+    await user.clear(max)
+    await user.type(max, '100')
+    await user.click(within(form).getByRole('button', { name: '儲存' }))
+
+    expect(within(form).getByRole('textbox', { name: '職稱' })).toHaveAccessibleDescription(
+      '請填寫職稱',
+    )
+    expect(max).toHaveAccessibleDescription('最低時薪不可高於最高時薪')
+    expect(screen.getByRole('dialog', { name: '編輯職缺' })).toBeInTheDocument()
+    expect(storedJob('b')).toEqual(storeManager)
+  })
+})
+
+describe('編輯失敗', () => {
+  it('顯示錯誤訊息且表單內容保留，可直接重試', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([storeManager])
+    givenUpdateJobFailsOnce()
+    renderApp()
+
+    const form = await openEditForm(user, '門市店長')
+    const title = within(form).getByRole('textbox', { name: '職稱' })
+    await user.clear(title)
+    await user.type(title, '資深店長')
+    await user.click(within(form).getByRole('button', { name: '儲存' }))
+
+    expect(await within(form).findByRole('alert')).toHaveTextContent('儲存失敗，請稍後再試')
+    expect(title).toHaveValue('資深店長')
+
+    await user.click(within(form).getByRole('button', { name: '儲存' }))
+
+    expect(await screen.findByRole('dialog', { name: '資深店長' })).toBeInTheDocument()
+  })
+})

@@ -1,5 +1,9 @@
 // 測試用來預先放入瀏覽器保存資料的輔助函式（每個測試結束後由 setup.ts 清空）
-import { JOBS_STORAGE_KEY } from '../infrastructure/mock-api/local-storage-job-store'
+import type { Job } from '../domain/job'
+import {
+  createLocalStorageJobStore,
+  JOBS_STORAGE_KEY,
+} from '../infrastructure/mock-api/local-storage-job-store'
 import { SEARCH_PREFERENCES_STORAGE_KEY } from '../infrastructure/search-preferences-storage'
 
 /** 模擬上次造訪時保存在瀏覽器中的搜尋偏好原始字串（可以是損壞的內容） */
@@ -10,4 +14,9 @@ export function givenStoredSearchPreferences(raw: string) {
 /** 模擬上次造訪時模擬 API 保存在瀏覽器中的職缺原始字串（可以是損壞的內容） */
 export function givenStoredJobs(raw: string) {
   localStorage.setItem(JOBS_STORAGE_KEY, raw)
+}
+
+/** 讀回模擬 API 保存在瀏覽器中的某筆職缺（相當於重新整理後再讀取）；找不到時為 undefined */
+export function storedJob(id: string): Job | undefined {
+  return createLocalStorageJobStore(() => []).findById(id)
 }
