@@ -6,7 +6,7 @@ import {
   Pin,
   useMap,
 } from '@vis.gl/react-google-maps'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import type { JobMarker, MapFocus } from '../../application/map-view'
 import type { Coordinates } from '../../domain/coordinates'
 
@@ -125,7 +125,10 @@ export function FocusFollower({ focus }: { focus: MapFocus | null }) {
   return null
 }
 
-/** 選位置小地圖上的可拖動圖釘；位置換新（例如重新選取地址）時把地圖移過去 */
+/**
+ * 選位置小地圖上的可拖動圖釘。位置從外部換新（例如重新選取地址）時把地圖移過去；
+ * 使用者自己拖動的結果不移動地圖，讓圖釘停在放開的地方。
+ */
 export function PickerPin({
   location,
   onLocationChange,
@@ -134,8 +137,11 @@ export function PickerPin({
   onLocationChange: (location: Coordinates) => void
 }) {
   const map = useMap()
+  const draggedTo = useRef<Coordinates | null>(null)
   const { lat, lng } = location
   useEffect(() => {
+    const dragged = draggedTo.current
+    if (dragged && dragged.lat === lat && dragged.lng === lng) return
     map?.panTo({ lat, lng })
   }, [map, lat, lng])
   return (
@@ -145,7 +151,9 @@ export function PickerPin({
       draggable
       onDragEnd={(event) => {
         const position = event.latLng?.toJSON()
-        if (position) onLocationChange(position)
+        if (!position) return
+        draggedTo.current = position
+        onLocationChange(position)
       }}
     >
       <Pin background="#059669" borderColor="#064e3b" glyphColor="#ffffff" scale={1.2} />
