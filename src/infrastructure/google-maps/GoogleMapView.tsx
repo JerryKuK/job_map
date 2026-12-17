@@ -71,6 +71,7 @@ function GoogleMapContent({
   markers,
   selectedJobId,
   onSelectJob,
+  onUserMoveEnd,
 }: MapViewProps & { mapId: string }) {
   return (
     <Map
@@ -86,6 +87,11 @@ function GoogleMapContent({
       // 縮放／平移控制項放右上：右下角固定有測試面板的齒輪按鈕，放預設的右下會被擋住
       cameraControlOptions={{ position: ControlPosition.RIGHT_TOP }}
       className="h-full w-full"
+      // dragend 只在使用者拖曳時觸發，fitBounds、panTo 等程式移動不會觸發
+      onDragend={(event) => {
+        const mapCenter = event.map.getCenter()
+        if (mapCenter) onUserMoveEnd(mapCenter.toJSON())
+      }}
     >
       <SearchRadiusCircle center={center} radiusKm={radiusKm} />
       {myLocation && <MyLocationMarker location={myLocation} />}

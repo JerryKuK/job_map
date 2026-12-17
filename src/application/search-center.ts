@@ -3,8 +3,8 @@ import type { Coordinates } from '../domain/coordinates'
 import type { GeolocationFailure } from './geolocation'
 
 /**
- * 搜尋中心的四種來源（規格「領域模型」）。
- * 工單 06 實作我的位置與預設位置；地圖中心（「搜尋此區域」）與選取的地址由工單 07 加入。
+ * 搜尋中心的四種來源（規格「領域模型」）：我的位置、預設位置、
+ * 地圖中心（拖曳地圖後按「搜尋此區域」）、選取的地址（地址搜尋框）。
  */
 export type SearchCenter =
   | { readonly source: 'myLocation'; readonly coordinates: Coordinates }
@@ -15,6 +15,7 @@ export type SearchCenter =
       readonly reason: GeolocationFailure
     }
   | { readonly source: 'mapCenter'; readonly coordinates: Coordinates }
-  | { readonly source: 'address'; readonly coordinates: Coordinates }
+  /** address 是選取的地址文字，顯示在畫面上說明目前以哪裡為中心 */
+  | { readonly source: 'address'; readonly coordinates: Coordinates; readonly address: string }
 
 export type SearchCenterSource = SearchCenter['source']

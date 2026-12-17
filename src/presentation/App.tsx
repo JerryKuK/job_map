@@ -32,9 +32,8 @@ export function App({
   // 搜尋範圍與分頁來自保存的搜尋偏好；搜尋中心來自定位，第一次定位有結果前暫用預設位置
   const [baseQuery] = useState(createDefaultJobSearchQuery)
   const [preferences, updatePreferences] = useSearchPreferences(searchPreferencesStore)
-  const { searchCenter, myLocation, locating, returnToMyLocation } = useSearchCenter(
-    browserServices.geolocation,
-  )
+  const searchCenterControl = useSearchCenter(browserServices.geolocation)
+  const { searchCenter, myLocation, locating, returnToMyLocation } = searchCenterControl
   const query = {
     ...baseQuery,
     ...preferences,
@@ -75,6 +74,9 @@ export function App({
                   onReturnToMyLocation={() => void returnToMyLocation()}
                   selectedJobId={selectedJobId}
                   onSelectJob={setSelectedJobId}
+                  onUserMoveEnd={searchCenterControl.mapMoved}
+                  canSearchThisArea={searchCenterControl.canSearchThisArea}
+                  onSearchThisArea={searchCenterControl.searchThisArea}
                 />
               </section>
               <JobList query={query} selectedJobId={selectedJobId} onSelectJob={setSelectedJobId} />

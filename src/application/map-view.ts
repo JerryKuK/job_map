@@ -16,13 +16,7 @@ export interface JobMarker {
   readonly color: string
 }
 
-/**
- * 地圖元件的輸入。
- *
- * 後續工單預計擴充（此刻尚未實作，不先加空的屬性）：
- * - 工單 07：使用者拖曳結束時回報地圖中心（例如 onUserMoveEnd?: (center) => void），
- *   供「搜尋此區域」使用；選取地址後的移動沿用「center 改變即移過去」的行為
- */
+/** 地圖元件的輸入 */
 export interface MapViewProps {
   /**
    * 搜尋中心：地圖以它為中心，並以它為圓心畫出搜尋範圍圓。
@@ -38,4 +32,9 @@ export interface MapViewProps {
   readonly selectedJobId: string | null
   /** 使用者點了某個職缺標記 */
   readonly onSelectJob: (jobId: string) => void
+  /**
+   * 使用者拖曳地圖結束，回報當下的地圖中心（供「搜尋此區域」使用）。
+   * 只有使用者的拖曳才回報；依 center 或選取職缺而做的程式移動不回報。
+   */
+  readonly onUserMoveEnd: (center: Coordinates) => void
 }
