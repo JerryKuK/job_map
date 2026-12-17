@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import type { CameraMove, JobSelection, MapFocus } from '../../application/map-view'
+import type { CameraMove, JobSelection, ViewedLocation } from '../../application/map-view'
 import type { SearchCenter } from '../../application/search-center'
 
 interface MapCameraInputs {
   readonly searchCenter: SearchCenter
   readonly radiusKm: number
   readonly selection: JobSelection | null
-  readonly focus: MapFocus | null
+  readonly viewedLocation: ViewedLocation | null
 }
 
 /**
@@ -23,11 +23,12 @@ export function useMapCamera(inputs: MapCameraInputs): CameraMove {
     move: { seq: 0, to: 'searchArea' },
   }))
   const changed = (key: keyof MapCameraInputs) => inputs[key] !== last.inputs[key]
-  if (!(['searchCenter', 'radiusKm', 'selection', 'focus'] as const).some(changed)) return last.move
+  if (!(['searchCenter', 'radiusKm', 'selection', 'viewedLocation'] as const).some(changed))
+    return last.move
 
   const seq = last.move.seq + 1
   let move = last.move
-  if (inputs.focus && changed('focus')) move = { seq, to: 'focus' }
+  if (inputs.viewedLocation && changed('viewedLocation')) move = { seq, to: 'viewedLocation' }
   else if (inputs.selection && changed('selection')) {
     move = { seq, to: 'job', jobId: inputs.selection.jobId }
   } else if (changed('searchCenter') || changed('radiusKm')) move = { seq, to: 'searchArea' }

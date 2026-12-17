@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { isSimulatingFailure } from '../../application/failure-simulation'
 import type { JobSearchQuery } from '../../application/job-search-query'
-import type { JobSelection, MapFocus } from '../../application/map-view'
+import type { JobSelection, ViewedLocation } from '../../application/map-view'
 import type { SearchCenter } from '../../application/search-center'
 import type { Coordinates } from '../../domain/coordinates'
 import { useBrowserServices } from '../browser-services'
@@ -31,7 +31,7 @@ interface JobMapPanelProps {
    */
   readonly topOverlay?: ReactNode
   /** 要地圖移過去查看的位置（例如不在搜尋範圍內的新職缺）；換成新物件就移過去 */
-  readonly focus: MapFocus | null
+  readonly viewedLocation: ViewedLocation | null
 }
 
 /** 地圖區塊：與清單共用同一個查詢結果（TanStack Query 快取），把職缺轉成標記交給地圖；填滿父層高度 */
@@ -45,7 +45,7 @@ export function JobMapPanel({
   onSelectJob,
   onUserMoveEnd,
   topOverlay,
-  focus,
+  viewedLocation,
 }: JobMapPanelProps) {
   const { MapView } = useBrowserServices()
   const { data } = useJobSearch(query)
@@ -56,7 +56,7 @@ export function JobMapPanel({
     searchCenter,
     radiusKm: query.radiusKm,
     selection: selectedJob,
-    focus,
+    viewedLocation,
   })
 
   return (
@@ -69,7 +69,7 @@ export function JobMapPanel({
         selectedJobId={selectedJob?.jobId ?? null}
         onSelectJob={onSelectJob}
         onUserMoveEnd={onUserMoveEnd}
-        focus={focus}
+        viewedLocation={viewedLocation}
         camera={camera}
       />
       {topOverlay && (

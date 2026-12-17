@@ -34,7 +34,7 @@ export interface MapViewProps {
    */
   readonly onUserMoveEnd: (center: Coordinates) => void
   /** 「前往查看」的位置，在該處顯示標示（例如新增後不在搜尋範圍內的職缺）；不改變搜尋中心與搜尋範圍圓 */
-  readonly focus: MapFocus | null
+  readonly viewedLocation: ViewedLocation | null
   /** 最近一次要地圖移動的指令；seq 改變時移動一次，同一個指令不會重複移動 */
   readonly camera: CameraMove
 }
@@ -43,12 +43,12 @@ export interface MapViewProps {
  * 要地圖移動的一次指令；seq 每下一次指令就加一。
  * - searchArea：以搜尋中心為中心，縮放到剛好容納整個搜尋範圍圓
  * - job：移到該職缺的標記並拉近（標記還沒出現就等它出現）
- * - focus：移到「前往查看」的位置並拉近
+ * - viewedLocation：移到「前往查看」的位置並拉近
  */
 export type CameraMove = { readonly seq: number } & (
   | { readonly to: 'searchArea' }
   | { readonly to: 'job'; readonly jobId: string }
-  | { readonly to: 'focus' }
+  | { readonly to: 'viewedLocation' }
 )
 
 /** 一次選取職缺的動作；每次選取都是新的物件，再選同一筆也會再移動一次 */
@@ -56,8 +56,8 @@ export interface JobSelection {
   readonly jobId: string
 }
 
-/** 地圖移過去查看的位置 */
-export interface MapFocus {
+/** 查看的位置：按「前往查看」後地圖移過去並標示的職缺位置（見 GLOSSARY.md） */
+export interface ViewedLocation {
   readonly location: Coordinates
   /** 標示的名稱（例如職稱） */
   readonly label: string

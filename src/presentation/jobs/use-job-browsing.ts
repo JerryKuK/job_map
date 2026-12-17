@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { JobSearchQuery } from '../../application/job-search-query'
-import type { JobSelection, MapFocus } from '../../application/map-view'
+import type { JobSelection, ViewedLocation } from '../../application/map-view'
 import type { SearchCenter } from '../../application/search-center'
 import type { Job } from '../../domain/job'
 import {
@@ -50,7 +50,7 @@ export function useJobBrowsing({ query, searchCenter, showAllJobs }: JobBrowsing
   } | null>(null)
   const [viewedJob, setViewedJob] = useState<{
     readonly jobId: string
-    readonly focus: MapFocus
+    readonly viewedLocation: ViewedLocation
     readonly searchCenter: SearchCenter
   } | null>(null)
 
@@ -76,7 +76,7 @@ export function useJobBrowsing({ query, searchCenter, showAllJobs }: JobBrowsing
     if (reason === 'outOfSearchArea') {
       setViewedJob({
         jobId: job.id,
-        focus: { location: job.location, label: job.title },
+        viewedLocation: { location: job.location, label: job.title },
         searchCenter,
       })
       return
@@ -96,7 +96,7 @@ export function useJobBrowsing({ query, searchCenter, showAllJobs }: JobBrowsing
     setListExpanded: setIsListExpanded,
     detailJob,
     isCreatingJob,
-    mapFocus: viewedJob?.searchCenter === searchCenter ? viewedJob.focus : null,
+    viewedLocation: viewedJob?.searchCenter === searchCenter ? viewedJob.viewedLocation : null,
     savedJobNotice:
       savedJob?.searchCenter === searchCenter
         ? ({

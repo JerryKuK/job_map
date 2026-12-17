@@ -7,7 +7,7 @@ import {
   useMap,
 } from '@vis.gl/react-google-maps'
 import { useEffect, useRef, type RefObject } from 'react'
-import type { CameraMove, JobMarker, MapFocus } from '../../application/map-view'
+import type { CameraMove, JobMarker, ViewedLocation } from '../../application/map-view'
 import type { Coordinates } from '../../domain/coordinates'
 
 /**
@@ -87,7 +87,7 @@ function searchAreaBounds({ lat, lng }: Coordinates, radiusKm: number) {
  * 依 camera 指令移動地圖，每個指令（seq）只執行一次：
  * - searchArea：縮放到剛好容納搜尋範圍圓
  * - job：移到該職缺的標記並拉近；下指令時標記可能還沒出現（例如切到「全部」分頁後才查到），等它出現再移
- * - focus：移到「前往查看」的位置並拉近
+ * - viewedLocation：移到「前往查看」的位置並拉近
  * 地圖容器尺寸改變（手機面板展開／收合、跨斷點）時，若視野仍是搜尋範圍就重新縮放；
  * 視野是選取的職缺、查看的位置或使用者拖曳的結果時不動，避免把使用者正在看的東西移走。
  */
@@ -96,14 +96,14 @@ export function CameraController({
   center,
   radiusKm,
   markers,
-  focus,
+  viewedLocation,
   cameraIntentRef,
 }: {
   camera: CameraMove
   center: Coordinates
   radiusKm: number
   markers: readonly JobMarker[]
-  focus: MapFocus | null
+  viewedLocation: ViewedLocation | null
   cameraIntentRef: RefObject<CameraIntent>
 }) {
   const map = useMap()
@@ -118,7 +118,7 @@ export function CameraController({
       cameraIntentRef.current = 'searchArea'
       map.fitBounds(searchAreaBounds(center, radiusKm), 0)
     } else {
-      const target = camera.to === 'job' ? jobTarget : focus?.location
+      const target = camera.to === 'job' ? jobTarget : viewedLocation?.location
       if (!target) return
       const minZoom = camera.to === 'job' ? SELECTED_JOB_MIN_ZOOM : SELECTED_JOB_MIN_ZOOM - 2
       cameraIntentRef.current = 'target'
@@ -126,7 +126,7 @@ export function CameraController({
       if ((map.getZoom() ?? 0) < minZoom) map.setZoom(minZoom)
     }
     executed.current = camera.seq
-  }, [map, camera, center, radiusKm, jobTarget, focus, cameraIntentRef])
+  }, [map, camera, center, radiusKm, jobTarget, viewedLocation, cameraIntentRef])
 
   useEffect(() => {
     if (!map) return
@@ -152,9 +152,9 @@ export function CameraController({
 }
 
 /** 「前往查看」的位置：以深色圖釘標示（可能在搜尋範圍外，不屬於清單中的職缺標記） */
-export function FocusMarker({ focus }: { focus: MapFocus }) {
+export function ViewedLocationMarker({ viewedLocation }: { viewedLocation: ViewedLocation }) {
   return (
-    <AdvancedMarker position={focus.location} title={focus.label} zIndex={2000}>
+    <AdvancedMarker position={viewedLocation.location} title={viewedLocation.label} zIndex={2000}>
       <Pin background="#0f172a" borderColor="#ffffff" glyphColor="#ffffff" />
     </AdvancedMarker>
   )

@@ -91,7 +91,7 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
             selectedJob={browsing.selection}
             onSelectJob={browsing.selectFromMap}
             onUserMoveEnd={searchCenterControl.mapMoved}
-            focus={browsing.mapFocus}
+            viewedLocation={browsing.viewedLocation}
             topOverlay={
               // 地圖上方正中：避開手機版左上與桌面版右下的齒輪、右上的縮放控制項與底部面板
               <div className="flex w-full max-w-sm flex-col items-center gap-2">

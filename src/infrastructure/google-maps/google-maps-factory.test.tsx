@@ -14,7 +14,7 @@ const props: MapViewProps = {
   selectedJobId: null,
   onSelectJob: () => {},
   onUserMoveEnd: () => {},
-  focus: null,
+  viewedLocation: null,
   camera: { seq: 0, to: 'searchArea' },
 }
 

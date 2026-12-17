@@ -5,7 +5,7 @@ import type { LocationPickerProps, MapViewProps } from '../../application/map-vi
 import { useGoogleMapsAuthFailed } from './auth-failure'
 import {
   CameraController,
-  FocusMarker,
+  ViewedLocationMarker,
   MyLocationMarker,
   PickerPin,
   SearchRadiusCircle,
@@ -116,7 +116,7 @@ function GoogleMapContent({
   selectedJobId,
   onSelectJob,
   onUserMoveEnd,
-  focus,
+  viewedLocation,
   camera,
 }: MapViewProps & { mapId: string }) {
   const cameraIntentRef = useRef<CameraIntent>('searchArea')
@@ -148,13 +148,13 @@ function GoogleMapContent({
         selectedJobId={selectedJobId}
         onSelectJob={onSelectJob}
       />
-      {focus && <FocusMarker focus={focus} />}
+      {viewedLocation && <ViewedLocationMarker viewedLocation={viewedLocation} />}
       <CameraController
         camera={camera}
         center={center}
         radiusKm={radiusKm}
         markers={markers}
-        focus={focus}
+        viewedLocation={viewedLocation}
         cameraIntentRef={cameraIntentRef}
       />
     </Map>

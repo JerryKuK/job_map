@@ -13,7 +13,7 @@ export function FakeMapView({
   selectedJobId,
   onSelectJob,
   onUserMoveEnd,
-  focus,
+  viewedLocation,
   camera,
 }: MapViewProps) {
   const [dragTarget, setDragTarget] = useState('')
@@ -37,9 +37,9 @@ export function FakeMapView({
       <p>地圖移到 {selected ? selected.title : '（無）'}</p>
       <p>移到搜尋範圍 {moves.searchArea} 次</p>
       <p>移到選取的職缺 {moves.job} 次</p>
-      {focus && (
+      {viewedLocation && (
         <p>
-          地圖查看 {focus.label} {latLng(focus.location)}
+          地圖查看 {viewedLocation.label} {latLng(viewedLocation.location)}
         </p>
       )}
       <ul aria-label="地圖標記">
