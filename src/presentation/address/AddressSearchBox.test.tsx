@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ResolvedAddress } from '../../application/address-search'
 import { fakeAddressSearch, TAIPEI_101_ADDRESS } from '../../test/fake-address-search'
 import { fakeGeolocation, located } from '../../test/fake-geolocation'
+import { FakeLocationPicker } from '../../test/fake-location-picker'
 import { FakeMapView } from '../../test/fake-map-view'
 import { BrowserServicesContext } from '../browser-services'
 import { AddressSearchBox, type AddressSearchBoxProps } from './AddressSearchBox'
@@ -16,6 +17,7 @@ function renderInForm(props: Partial<AddressSearchBoxProps> = {}) {
     <BrowserServicesContext.Provider
       value={{
         MapView: FakeMapView,
+        LocationPicker: FakeLocationPicker,
         geolocation: fakeGeolocation(located(TAIPEI_101_ADDRESS.location)),
         addressSearch: fakeAddressSearch([TAIPEI_101_ADDRESS]),
       }}

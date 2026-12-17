@@ -14,6 +14,8 @@ export interface AddressSearchBoxProps {
   readonly label: string
   /** 選取建議並取得座標後呼叫 */
   readonly onSelect: (address: ResolvedAddress) => void
+  /** 使用者在框內打字時呼叫（選取建議後填回的地址不算）；表單用來讓先前選取的地址失效 */
+  readonly onTextChange?: (text: string) => void
   readonly placeholder?: string
   /** 初始文字（例如編輯職缺時帶入原本的地址） */
   readonly defaultValue?: string
@@ -31,6 +33,7 @@ export interface AddressSearchBoxProps {
 export function AddressSearchBox({
   label,
   onSelect,
+  onTextChange,
   placeholder,
   defaultValue = '',
   hideLabel = false,
@@ -81,6 +84,7 @@ export function AddressSearchBox({
     setText(value)
     setQuery(value)
     setError(null)
+    onTextChange?.(value)
     if (value.trim() === '') {
       latestRequest.current += 1
       setSuggestions([])

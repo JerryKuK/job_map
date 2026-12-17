@@ -1,10 +1,13 @@
 // MapView 介面的 Google Maps 實作（@vis.gl/react-google-maps）；只在瀏覽器以 Playwright MCP 驗證
 import { APIProvider, ControlPosition, Map } from '@vis.gl/react-google-maps'
-import { useState } from 'react'
-import type { MapViewProps } from '../../application/map-view'
+import { useState, type ReactNode } from 'react'
+import type { LocationPickerProps, MapViewProps } from '../../application/map-view'
 import { useGoogleMapsAuthFailed } from './auth-failure'
 import {
+  FocusFollower,
+  FocusMarker,
   MyLocationMarker,
+  PickerPin,
   SearchAreaFitter,
   SearchRadiusCircle,
   SelectedJobFollower,
@@ -13,7 +16,7 @@ import { ClusteredJobMarkers } from './clustered-job-markers'
 
 const DEFAULT_ZOOM = 13
 
-interface GoogleMapViewProps extends MapViewProps {
+interface GoogleMapsSettings {
   readonly apiKey: string | undefined
   /** 已決定好的 Map ID（未設定時由工廠函式換成示範 Map ID） */
   readonly mapId: string
@@ -31,8 +34,14 @@ function MapError({ title, detail }: { title: string; detail: string }) {
   )
 }
 
-/** 錯誤只顯示在地圖區塊內，不往外拋，清單等其餘功能照常運作 */
-export function GoogleMapView({ apiKey, mapId, ...props }: GoogleMapViewProps) {
+/** 檢查金鑰並載入 Google Maps；錯誤只顯示在地圖區塊內，不往外拋，清單等其餘功能照常運作 */
+function GoogleMapsGuard({
+  apiKey,
+  children,
+}: {
+  apiKey: string | undefined
+  children: ReactNode
+}) {
   const authFailed = useGoogleMapsAuthFailed()
   const [loadFailed, setLoadFailed] = useState(false)
 
@@ -58,8 +67,44 @@ export function GoogleMapView({ apiKey, mapId, ...props }: GoogleMapViewProps) {
 
   return (
     <APIProvider apiKey={apiKey} language="zh-TW" region="TW" onError={() => setLoadFailed(true)}>
-      <GoogleMapContent mapId={mapId} {...props} />
+      {children}
     </APIProvider>
+  )
+}
+
+export function GoogleMapView({ apiKey, mapId, ...props }: MapViewProps & GoogleMapsSettings) {
+  return (
+    <GoogleMapsGuard apiKey={apiKey}>
+      <GoogleMapContent mapId={mapId} {...props} />
+    </GoogleMapsGuard>
+  )
+}
+
+/** 選位置的小地圖拉近到街道等級，方便微調圖釘 */
+const PICKER_ZOOM = 17
+
+/** 職缺表單中選位置的小地圖：可拖動的圖釘，位置換新時地圖移過去 */
+export function GoogleLocationPicker({
+  apiKey,
+  mapId,
+  location,
+  onLocationChange,
+}: LocationPickerProps & GoogleMapsSettings) {
+  return (
+    <GoogleMapsGuard apiKey={apiKey}>
+      <Map
+        mapId={mapId}
+        defaultCenter={location}
+        defaultZoom={PICKER_ZOOM}
+        gestureHandling="greedy"
+        clickableIcons={false}
+        disableDefaultUI
+        zoomControl
+        className="h-full w-full"
+      >
+        <PickerPin location={location} onLocationChange={onLocationChange} />
+      </Map>
+    </GoogleMapsGuard>
   )
 }
 
@@ -72,6 +117,7 @@ function GoogleMapContent({
   selectedJobId,
   onSelectJob,
   onUserMoveEnd,
+  focus,
 }: MapViewProps & { mapId: string }) {
   return (
     <Map
@@ -102,6 +148,8 @@ function GoogleMapContent({
       />
       <SearchAreaFitter center={center} radiusKm={radiusKm} />
       <SelectedJobFollower markers={markers} selectedJobId={selectedJobId} />
+      {focus && <FocusMarker focus={focus} />}
+      <FocusFollower focus={focus ?? null} />
     </Map>
   )
 }

@@ -37,4 +37,24 @@ export interface MapViewProps {
    * 只有使用者的拖曳才回報；依 center 或選取職缺而做的程式移動不回報。
    */
   readonly onUserMoveEnd: (center: Coordinates) => void
+  /**
+   * 要地圖移過去查看的位置（例如新增後不在搜尋範圍內的職缺），會在該處顯示標示；
+   * 不改變搜尋中心與搜尋範圍圓。每次換成新的物件就移過去。
+   */
+  readonly focus?: MapFocus | null
+}
+
+/** 地圖移過去查看的位置 */
+export interface MapFocus {
+  readonly location: Coordinates
+  /** 標示的名稱（例如職稱） */
+  readonly label: string
+}
+
+/** 職缺表單中選位置的小地圖：顯示可拖動的圖釘，讓刊登者微調位置 */
+export interface LocationPickerProps {
+  /** 圖釘位置；換成新的座標時地圖移過去 */
+  readonly location: Coordinates
+  /** 使用者拖動圖釘結束，回報新的位置 */
+  readonly onLocationChange: (location: Coordinates) => void
 }

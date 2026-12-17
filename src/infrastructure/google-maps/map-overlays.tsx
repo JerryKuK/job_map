@@ -3,10 +3,11 @@ import {
   AdvancedMarker,
   AdvancedMarkerAnchorPoint,
   Circle,
+  Pin,
   useMap,
 } from '@vis.gl/react-google-maps'
 import { useEffect } from 'react'
-import type { JobMarker } from '../../application/map-view'
+import type { JobMarker, MapFocus } from '../../application/map-view'
 import type { Coordinates } from '../../domain/coordinates'
 
 /** 選取職缺時至少拉近到這個縮放等級，讓聚合拆開、看得到該標記 */
@@ -102,4 +103,52 @@ export function SelectedJobFollower({
     if ((map.getZoom() ?? 0) < SELECTED_JOB_MIN_ZOOM) map.setZoom(SELECTED_JOB_MIN_ZOOM)
   }, [map, lat, lng])
   return null
+}
+
+/** 「前往查看」的位置：以深色圖釘標示（可能在搜尋範圍外，不屬於清單中的職缺標記） */
+export function FocusMarker({ focus }: { focus: MapFocus }) {
+  return (
+    <AdvancedMarker position={focus.location} title={focus.label} zIndex={2000}>
+      <Pin background="#0f172a" borderColor="#ffffff" glyphColor="#ffffff" />
+    </AdvancedMarker>
+  )
+}
+
+/** 「前往查看」時把地圖移到該位置並拉近；以物件是否換新判斷，不改變搜尋中心與搜尋範圍圓 */
+export function FocusFollower({ focus }: { focus: MapFocus | null }) {
+  const map = useMap()
+  useEffect(() => {
+    if (!map || !focus) return
+    map.panTo(focus.location)
+    if ((map.getZoom() ?? 0) < SELECTED_JOB_MIN_ZOOM - 2) map.setZoom(SELECTED_JOB_MIN_ZOOM - 2)
+  }, [map, focus])
+  return null
+}
+
+/** 選位置小地圖上的可拖動圖釘；位置換新（例如重新選取地址）時把地圖移過去 */
+export function PickerPin({
+  location,
+  onLocationChange,
+}: {
+  location: Coordinates
+  onLocationChange: (location: Coordinates) => void
+}) {
+  const map = useMap()
+  const { lat, lng } = location
+  useEffect(() => {
+    map?.panTo({ lat, lng })
+  }, [map, lat, lng])
+  return (
+    <AdvancedMarker
+      position={location}
+      title="職缺位置（可拖動）"
+      draggable
+      onDragEnd={(event) => {
+        const position = event.latLng?.toJSON()
+        if (position) onLocationChange(position)
+      }}
+    >
+      <Pin background="#059669" borderColor="#064e3b" glyphColor="#ffffff" scale={1.2} />
+    </AdvancedMarker>
+  )
 }

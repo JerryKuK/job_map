@@ -1,0 +1,177 @@
+// 職缺表單（新增、編輯共用）的欄位值與 Zod 驗證；薪資與僱用類型的規則一律由 domain 提供
+import * as z from 'zod'
+import type { Coordinates } from '../../domain/coordinates'
+import {
+  isValidSalaryAmount,
+  salaryRangeViolation,
+  salaryRuleViolations,
+  type EmploymentType,
+  type JobDraft,
+  type SalaryRange,
+} from '../../domain/job'
+
+/** 表單欄位的原始值：薪資保留輸入框的文字，送出時才轉成數字 */
+export interface JobFormValues {
+  readonly title: string
+  readonly companyName: string
+  readonly fullTime: boolean
+  readonly partTime: boolean
+  readonly monthlyMin: string
+  readonly monthlyMax: string
+  readonly hourlyMin: string
+  readonly hourlyMax: string
+  /** 從地址建議選取的地址；在地址框打字但還沒選取時為空字串 */
+  readonly address: string
+  /** 圖釘位置：選取地址時帶入，可再拖動圖釘微調 */
+  readonly location: Coordinates | null
+  readonly description: string
+}
+
+/** 會顯示錯誤的欄位；僱用類型的錯誤顯示在整組勾選框 */
+export type JobFormField = keyof JobFormValues | 'employmentTypes'
+
+export type JobFormErrors = Partial<Record<JobFormField, string>>
+
+export const EMPTY_JOB_FORM_VALUES: JobFormValues = {
+  title: '',
+  companyName: '',
+  fullTime: false,
+  partTime: false,
+  monthlyMin: '',
+  monthlyMax: '',
+  hourlyMin: '',
+  hourlyMax: '',
+  address: '',
+  location: null,
+  description: '',
+}
+
+/** 以既有職缺帶入表單（編輯時使用） */
+export function jobFormValuesFrom(job: JobDraft): JobFormValues {
+  const amount = (value: number | undefined) => (value === undefined ? '' : String(value))
+  return {
+    title: job.title,
+    companyName: job.companyName,
+    fullTime: job.employmentTypes.includes('fullTime'),
+    partTime: job.employmentTypes.includes('partTime'),
+    monthlyMin: amount(job.salary.monthly?.min),
+    monthlyMax: amount(job.salary.monthly?.max),
+    hourlyMin: amount(job.salary.hourly?.min),
+    hourlyMax: amount(job.salary.hourly?.max),
+    address: job.address,
+    location: job.location,
+    description: job.description,
+  }
+}
+
+/** 空字串不是數字；其餘交給 Number（無法轉換時為 NaN，會被 domain 判為非正整數） */
+const toAmount = (text: string) => Number(text.trim())
+
+function employmentTypesOf(values: Pick<JobFormValues, 'fullTime' | 'partTime'>) {
+  const types: EmploymentType[] = []
+  if (values.fullTime) types.push('fullTime')
+  if (values.partTime) types.push('partTime')
+  return types
+}
+
+const SALARY_LABELS = { monthly: '月薪', hourly: '時薪' } as const
+
+type SalaryKind = keyof typeof SALARY_LABELS
+
+type SalaryField = 'monthlyMin' | 'monthlyMax' | 'hourlyMin' | 'hourlyMax'
+
+const SALARY_FIELDS: Record<SalaryKind, { min: SalaryField; max: SalaryField }> = {
+  monthly: { min: 'monthlyMin', max: 'monthlyMax' },
+  hourly: { min: 'hourlyMin', max: 'hourlyMax' },
+}
+
+function salaryRangeOf(values: JobFormValues, kind: SalaryKind): SalaryRange {
+  const fields = SALARY_FIELDS[kind]
+  return { min: toAmount(values[fields.min]), max: toAmount(values[fields.max]) }
+}
+
+const requiredText = (message: string) => z.string().trim().min(1, message)
+
+const jobFormSchema = z
+  .object({
+    title: requiredText('請填寫職稱'),
+    companyName: requiredText('請填寫公司名稱'),
+    fullTime: z.boolean(),
+    partTime: z.boolean(),
+    monthlyMin: z.string(),
+    monthlyMax: z.string(),
+    hourlyMin: z.string(),
+    hourlyMax: z.string(),
+    address: requiredText('請輸入地址並從建議中選取'),
+    location: z.object({ lat: z.number(), lng: z.number() }).nullable(),
+    description: requiredText('請填寫描述'),
+  })
+  // 欄位都是字串與布林，不會有型別錯誤，所以這裡的跨欄位檢查一定會執行
+  .superRefine((values, ctx) => {
+    const fail = (field: JobFormField, message: string) =>
+      ctx.addIssue({ code: 'custom', message, path: [field] })
+
+    const types = employmentTypesOf(values)
+    if (salaryRuleViolations(types, {}).includes('noEmploymentType')) {
+      fail('employmentTypes', '請至少勾選一種僱用類型')
+    }
+
+    // 只檢查已勾選的僱用類型對應的薪資；未勾選的那組不會送出
+    const included: SalaryKind[] = []
+    if (values.fullTime) included.push('monthly')
+    if (values.partTime) included.push('hourly')
+    for (const kind of included) {
+      const label = SALARY_LABELS[kind]
+      const fields = SALARY_FIELDS[kind]
+      const range = salaryRangeOf(values, kind)
+      let amountsValid = true
+      for (const end of ['min', 'max'] as const) {
+        const text = values[fields[end]]
+        const endLabel = end === 'min' ? '最低' : '最高'
+        if (text.trim() === '') {
+          fail(fields[end], `請填寫${endLabel}${label}`)
+          amountsValid = false
+        } else if (!isValidSalaryAmount(range[end])) {
+          fail(fields[end], `${label}須為新台幣正整數`)
+          amountsValid = false
+        }
+      }
+      if (amountsValid && salaryRangeViolation(range) === 'minAboveMax') {
+        fail(fields.max, `最低${label}不可高於最高${label}`)
+      }
+    }
+
+    if (values.address.trim() !== '' && values.location === null) {
+      fail('address', '請輸入地址並從建議中選取')
+    }
+  })
+  .transform((values): JobDraft => ({
+    title: values.title.trim(),
+    companyName: values.companyName.trim(),
+    employmentTypes: employmentTypesOf(values),
+    // 未勾選的僱用類型不保留薪資
+    salary: {
+      ...(values.fullTime && { monthly: salaryRangeOf(values, 'monthly') }),
+      ...(values.partTime && { hourly: salaryRangeOf(values, 'hourly') }),
+    },
+    address: values.address.trim(),
+    // superRefine 已確認選取過地址，此時一定有座標
+    location: values.location as Coordinates,
+    description: values.description.trim(),
+  }))
+
+export type JobFormValidation =
+  | { readonly success: true; readonly draft: JobDraft }
+  | { readonly success: false; readonly errors: JobFormErrors }
+
+/** 驗證表單；通過時回傳要送給 API 的職缺內容，否則回傳各欄位的第一個錯誤 */
+export function validateJobForm(values: JobFormValues): JobFormValidation {
+  const result = jobFormSchema.safeParse(values)
+  if (result.success) return { success: true, draft: result.data }
+  const errors: JobFormErrors = {}
+  for (const issue of result.error.issues) {
+    const field = issue.path[0] as JobFormField
+    errors[field] ??= issue.message
+  }
+  return { success: false, errors }
+}

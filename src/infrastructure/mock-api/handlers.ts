@@ -1,7 +1,9 @@
 import { http, HttpResponse } from 'msw/http'
 import { delay } from 'msw/utils/delay'
 import { EMPLOYMENT_FILTERS, searchJobs, type EmploymentFilter } from '../../domain/job-search'
+import type { Job } from '../../domain/job'
 import { isValidSearchRadius } from '../../domain/search-radius'
+import { jobDraftSchema } from '../job-api-schema'
 import { mockApiConfig } from './config'
 import type { JobStore } from './job-store'
 import { createLocalStorageJobStore } from './local-storage-job-store'
@@ -56,6 +58,23 @@ export function createHandlers(store: JobStore) {
         return HttpResponse.json({ message: '找不到這筆職缺' }, { status: 404 })
       }
       return HttpResponse.json(job)
+    }),
+
+    // 新增職缺：POST /api/jobs，識別碼與刊登時間在這裡產生，成功回 201 與新增後的職缺
+    http.post('/api/jobs', async ({ request }) => {
+      await delay(mockApiConfig.delayMs)
+
+      const draft = jobDraftSchema.safeParse(await request.json().catch(() => undefined))
+      if (!draft.success) {
+        return HttpResponse.json({ message: '職缺內容不正確' }, { status: 400 })
+      }
+      const job: Job = {
+        id: crypto.randomUUID(),
+        ...draft.data,
+        postedAt: new Date().toISOString(),
+      }
+      store.add(job)
+      return HttpResponse.json(job, { status: 201 })
     }),
 
     // 刪除職缺：DELETE /api/jobs/:id，成功回 204

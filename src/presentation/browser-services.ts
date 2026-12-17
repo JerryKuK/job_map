@@ -2,11 +2,13 @@
 import { createContext, useContext, type ComponentType } from 'react'
 import type { AddressSearchService } from '../application/address-search'
 import type { GeolocationService } from '../application/geolocation'
-import type { MapViewProps } from '../application/map-view'
+import type { LocationPickerProps, MapViewProps } from '../application/map-view'
 
 /** 地圖、定位、地址搜尋統一由這組介面提供 */
 export interface BrowserServices {
   readonly MapView: ComponentType<MapViewProps>
+  /** 職缺表單中可拖動圖釘的小地圖 */
+  readonly LocationPicker: ComponentType<LocationPickerProps>
   /** 取得我的位置 */
   readonly geolocation: GeolocationService
   /** 地址建議與選取後的座標（地址搜尋框使用） */

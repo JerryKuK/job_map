@@ -1,0 +1,322 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { TAIPEI_STATION_ADDRESS } from '../../test/fake-address-search'
+import { dragFakePinTo } from '../../test/fake-map-actions'
+import { makeJob, northOfDefaultLocation } from '../../test/job-fixtures'
+import { givenCreateJobFailsOnce, givenMockJobs } from '../../test/mock-api'
+import { renderApp } from '../../test/render-app'
+
+async function listedTitles() {
+  const list = await screen.findByRole('list', { name: '職缺清單' })
+  return within(list)
+    .queryAllByRole('listitem')
+    .map((item) => within(item).getByRole('heading').textContent)
+}
+
+async function openCreateForm(user: UserEvent) {
+  // 等第一次查詢完成，避免與新增後的重新查詢交錯
+  await screen.findByRole('tab', { name: /全部/ })
+  await waitFor(() => expect(screen.queryByText(/載入中/)).not.toBeInTheDocument())
+  await user.click(screen.getByRole('button', { name: '新增職缺' }))
+  return screen.getByRole('dialog', { name: '新增職缺' })
+}
+
+/** 以地址搜尋框選取地址 */
+async function selectAddress(user: UserEvent, form: HTMLElement, typed: string) {
+  await user.type(within(form).getByRole('combobox', { name: '地址' }), typed)
+  await user.click(await within(form).findByRole('option', { name: new RegExp(typed) }))
+}
+
+/** 填好一筆有效的打工職缺（地址為台北車站） */
+async function fillValidPartTimeJob(user: UserEvent, form: HTMLElement) {
+  await user.type(within(form).getByRole('textbox', { name: '職稱' }), '咖啡師')
+  await user.type(within(form).getByRole('textbox', { name: '公司名稱' }), '晨光咖啡')
+  await user.click(within(form).getByRole('checkbox', { name: '打工' }))
+  await user.type(within(form).getByRole('textbox', { name: '時薪最低' }), '190')
+  await user.type(within(form).getByRole('textbox', { name: '時薪最高' }), '230')
+  await selectAddress(user, form, '台北車站')
+  await user.type(within(form).getByRole('textbox', { name: '描述' }), '負責沖煮咖啡')
+}
+
+describe('新增職缺', () => {
+  it('填好表單送出後關閉表單，重新查詢的清單與地圖出現新職缺', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([makeJob({ id: 'a', title: '既有職缺', location: northOfDefaultLocation(2) })])
+    renderApp()
+
+    const form = await openCreateForm(user)
+    await fillValidPartTimeJob(user, form)
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await listedTitles()).toEqual(['咖啡師', '既有職缺'])
+    const map = screen.getByRole('region', { name: '假地圖' })
+    expect(within(map).getByRole('button', { name: '標記 咖啡師（打工）' })).toBeInTheDocument()
+  })
+
+  it('新增的職缺在詳情中顯示填寫的內容與 API 產生的刊登時間', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([])
+    renderApp()
+
+    const form = await openCreateForm(user)
+    await fillValidPartTimeJob(user, form)
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const list = await screen.findByRole('list', { name: '職缺清單' })
+    await user.click(within(list).getByRole('button', { name: /咖啡師/ }))
+
+    const detail = await screen.findByRole('dialog', { name: '咖啡師' })
+    expect(within(detail).getByText('晨光咖啡')).toBeInTheDocument()
+    expect(within(detail).getByText('時薪 190–230 元')).toBeInTheDocument()
+    expect(within(detail).getByText(TAIPEI_STATION_ADDRESS.address)).toBeInTheDocument()
+    expect(within(detail).getByText('負責沖煮咖啡')).toBeInTheDocument()
+    expect(within(detail).getByText(/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/)).toBeInTheDocument()
+  })
+
+  it('勾選正職與打工時兩組薪資都要填，存檔後兩組都保留', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([])
+    renderApp()
+
+    const form = await openCreateForm(user)
+    await fillValidPartTimeJob(user, form)
+    await user.click(within(form).getByRole('checkbox', { name: '正職' }))
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+
+    expect(within(form).getByRole('textbox', { name: '月薪最低' })).toHaveAccessibleDescription(
+      '請填寫最低月薪',
+    )
+    await user.type(within(form).getByRole('textbox', { name: '月薪最低' }), '32000')
+    await user.type(within(form).getByRole('textbox', { name: '月薪最高' }), '40000')
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    const map = screen.getByRole('region', { name: '假地圖' })
+    expect(within(map).getByRole('button', { name: '標記 咖啡師（兩者皆是）' })).toBeInTheDocument()
+  })
+
+  it('選取地址後帶入座標，拖動圖釘可微調位置', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([])
+    renderApp()
+
+    const form = await openCreateForm(user)
+    await fillValidPartTimeJob(user, form)
+    const picker = within(form).getByRole('region', { name: '假選位置地圖' })
+    expect(picker).toHaveTextContent('圖釘位置 25.0478,121.5170')
+
+    await dragFakePinTo(user, northOfDefaultLocation(1))
+
+    expect(picker).toHaveTextContent('圖釘位置 25.0568,121.5170')
+  })
+
+  it('取消後不新增職缺', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([makeJob({ id: 'a', title: '既有職缺', location: northOfDefaultLocation(2) })])
+    renderApp()
+
+    const form = await openCreateForm(user)
+    await fillValidPartTimeJob(user, form)
+    await user.click(within(form).getByRole('button', { name: '取消' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await listedTitles()).toEqual(['既有職缺'])
+  })
+})
+
+describe('新增職缺的驗證', () => {
+  it('必填欄位未填時不可送出，並在各欄位顯示錯誤提示', async () => {
+    const user = userEvent.setup()
+    renderApp()
+
+    const form = await openCreateForm(user)
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+
+    expect(within(form).getByRole('textbox', { name: '職稱' })).toHaveAccessibleDescription(
+      '請填寫職稱',
+    )
+    expect(within(form).getByRole('textbox', { name: '公司名稱' })).toHaveAccessibleDescription(
+      '請填寫公司名稱',
+    )
+    expect(within(form).getByRole('combobox', { name: '地址' })).toHaveAccessibleDescription(
+      '請輸入地址並從建議中選取',
+    )
+    expect(within(form).getByRole('textbox', { name: '描述' })).toHaveAccessibleDescription(
+      '請填寫描述',
+    )
+    expect(screen.getByRole('dialog', { name: '新增職缺' })).toBeInTheDocument()
+  })
+
+  it('只填空白也視為未填', async () => {
+    const user = userEvent.setup()
+    renderApp()
+
+    const form = await openCreateForm(user)
+    await user.type(within(form).getByRole('textbox', { name: '職稱' }), '   ')
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+
+    expect(within(form).getByRole('textbox', { name: '職稱' })).toHaveAccessibleDescription(
+      '請填寫職稱',
+    )
+  })
+
+  it('未勾選任何僱用類型時不可送出並顯示提示', async () => {
+    const user = userEvent.setup()
+    renderApp()
+
+    const form = await openCreateForm(user)
+    await fillValidPartTimeJob(user, form)
+    await user.click(within(form).getByRole('checkbox', { name: '打工' }))
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+
+    expect(within(form).getByRole('group', { name: /僱用類型/ })).toHaveAccessibleDescription(
+      '請至少勾選一種僱用類型',
+    )
+    expect(screen.getByRole('dialog', { name: '新增職缺' })).toBeInTheDocument()
+  })
+
+  it('勾選正職時要填月薪區間，未勾選時不顯示月薪欄位', async () => {
+    const user = userEvent.setup()
+    renderApp()
+
+    const form = await openCreateForm(user)
+    expect(within(form).queryByRole('textbox', { name: '月薪最低' })).not.toBeInTheDocument()
+    await user.click(within(form).getByRole('checkbox', { name: '正職' }))
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+
+    expect(within(form).getByRole('textbox', { name: '月薪最低' })).toHaveAccessibleDescription(
+      '請填寫最低月薪',
+    )
+    expect(within(form).getByRole('textbox', { name: '月薪最高' })).toHaveAccessibleDescription(
+      '請填寫最高月薪',
+    )
+  })
+
+  it.each([
+    ['0', '新台幣正整數'],
+    ['-100', '新台幣正整數'],
+    ['190.5', '新台幣正整數'],
+    ['abc', '新台幣正整數'],
+  ])('時薪填「%s」時顯示須為正整數的提示', async (amount) => {
+    const user = userEvent.setup()
+    renderApp()
+
+    const form = await openCreateForm(user)
+    await fillValidPartTimeJob(user, form)
+    const min = within(form).getByRole('textbox', { name: '時薪最低' })
+    await user.clear(min)
+    await user.type(min, amount)
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+
+    expect(min).toHaveAccessibleDescription('時薪須為新台幣正整數')
+    expect(screen.getByRole('dialog', { name: '新增職缺' })).toBeInTheDocument()
+  })
+
+  it('薪資最低高於最高時不可送出並顯示提示', async () => {
+    const user = userEvent.setup()
+    renderApp()
+
+    const form = await openCreateForm(user)
+    await fillValidPartTimeJob(user, form)
+    const min = within(form).getByRole('textbox', { name: '時薪最低' })
+    await user.clear(min)
+    await user.type(min, '300')
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+
+    expect(within(form).getByRole('textbox', { name: '時薪最高' })).toHaveAccessibleDescription(
+      '最低時薪不可高於最高時薪',
+    )
+    expect(screen.getByRole('dialog', { name: '新增職缺' })).toBeInTheDocument()
+  })
+
+  it('選取地址後又修改地址文字，需重新選取', async () => {
+    const user = userEvent.setup()
+    renderApp()
+
+    const form = await openCreateForm(user)
+    await fillValidPartTimeJob(user, form)
+    await user.type(within(form).getByRole('combobox', { name: '地址' }), '附近')
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+
+    expect(within(form).getByRole('combobox', { name: '地址' })).toHaveAccessibleDescription(
+      '請輸入地址並從建議中選取',
+    )
+    expect(within(form).queryByRole('region', { name: '假選位置地圖' })).not.toBeInTheDocument()
+  })
+
+  it('修正錯誤後提示隨即消失', async () => {
+    const user = userEvent.setup()
+    renderApp()
+
+    const form = await openCreateForm(user)
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+    const title = within(form).getByRole('textbox', { name: '職稱' })
+    await user.type(title, '咖啡師')
+
+    expect(title).not.toHaveAccessibleDescription()
+  })
+})
+
+describe('新增後不在搜尋範圍內', () => {
+  it('搜尋中心與搜尋範圍不變，顯示提示；「前往查看」讓地圖移到新職缺', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([makeJob({ id: 'a', title: '既有職缺', location: northOfDefaultLocation(2) })])
+    renderApp()
+
+    const form = await openCreateForm(user)
+    await fillValidPartTimeJob(user, form)
+    // 圖釘拖到搜尋範圍（預設 5 公里）之外
+    await dragFakePinTo(user, northOfDefaultLocation(8))
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+
+    const message = await screen.findByText('已新增，但不在目前搜尋範圍內')
+    const notice = message.closest<HTMLElement>('[role="status"]')!
+    const map = screen.getByRole('region', { name: '假地圖' })
+    expect(map).toHaveTextContent('搜尋範圍圓 圓心 25.0478,121.5170 半徑 5 公里')
+    expect(await listedTitles()).toEqual(['既有職缺'])
+
+    await user.click(within(notice).getByRole('button', { name: '前往查看' }))
+
+    expect(map).toHaveTextContent('地圖查看 咖啡師 25.1197,121.5170')
+    expect(map).toHaveTextContent('搜尋範圍圓 圓心 25.0478,121.5170 半徑 5 公里')
+    expect(screen.queryByText('已新增，但不在目前搜尋範圍內')).not.toBeInTheDocument()
+  })
+
+  it('在搜尋範圍內時不顯示提示，並選取新職缺', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([])
+    renderApp()
+
+    const form = await openCreateForm(user)
+    await fillValidPartTimeJob(user, form)
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    expect(screen.queryByText('已新增，但不在目前搜尋範圍內')).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '假地圖' })).toHaveTextContent('地圖移到 咖啡師')
+  })
+})
+
+describe('新增失敗', () => {
+  it('顯示錯誤訊息且表單內容保留，可直接重試', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([])
+    givenCreateJobFailsOnce()
+    renderApp()
+
+    const form = await openCreateForm(user)
+    await fillValidPartTimeJob(user, form)
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+
+    expect(await within(form).findByRole('alert')).toHaveTextContent('新增失敗，請稍後再試')
+    expect(within(form).getByRole('textbox', { name: '職稱' })).toHaveValue('咖啡師')
+    expect(within(form).getByRole('textbox', { name: '時薪最高' })).toHaveValue('230')
+
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await listedTitles()).toEqual(['咖啡師'])
+  })
+})

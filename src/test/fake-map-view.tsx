@@ -16,6 +16,7 @@ export function FakeMapView({
   selectedJobId,
   onSelectJob,
   onUserMoveEnd,
+  focus,
 }: MapViewProps) {
   const [dragTarget, setDragTarget] = useState('')
   const selected = markers.find((marker) => marker.id === selectedJobId)
@@ -33,6 +34,11 @@ export function FakeMapView({
         </p>
       )}
       <p>地圖移到 {selected ? selected.title : '（無）'}</p>
+      {focus && (
+        <p>
+          地圖查看 {focus.label} {focus.location.lat.toFixed(4)},{focus.location.lng.toFixed(4)}
+        </p>
+      )}
       <ul aria-label="地圖標記">
         {markers.map((marker) => (
           <li key={marker.id}>

@@ -33,8 +33,16 @@ function matchesFilter(job: Job, filter: EmploymentFilter): boolean {
   return filter === 'all' || hasEmploymentType(job, filter)
 }
 
+/** 座標是否落在搜尋範圍內；剛好落在邊界上（距離等於搜尋範圍）也算 */
+export function isWithinSearchArea(
+  location: Coordinates,
+  { center, radiusKm }: Pick<JobSearchCriteria, 'center' | 'radiusKm'>,
+): boolean {
+  return distanceKm(center, location) <= radiusKm
+}
+
 export function searchJobs(jobs: readonly Job[], criteria: JobSearchCriteria): JobSearchResult {
-  // 剛好落在邊界上（距離等於搜尋範圍）也算符合
+  // 距離另外要回傳，這裡直接比較距離；邊界規則與 isWithinSearchArea 相同
   const inRange = jobs
     .map((job) => ({ job, distanceKm: distanceKm(criteria.center, job.location) }))
     .filter((item) => item.distanceKm <= criteria.radiusKm)

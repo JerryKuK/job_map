@@ -2,12 +2,17 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { JobRepository } from '../application/job-repository'
 import { createDefaultJobSearchQuery } from '../application/job-search-query'
+import type { MapFocus } from '../application/map-view'
+import type { Job } from '../domain/job'
+import { isWithinSearchArea } from '../domain/job-search'
 import type { SearchPreferencesStore } from '../application/search-preferences'
 import { AddressSearchBox } from './address/AddressSearchBox'
 import { BrowserServicesContext, type BrowserServices } from './browser-services'
+import { CreateJobDialog } from './jobs/CreateJobDialog'
 import { EmploymentTabs } from './jobs/EmploymentTabs'
 import { JobList } from './jobs/JobList'
 import { JobRepositoryContext } from './jobs/job-repository-context'
+import { OutOfSearchAreaNotice } from './jobs/OutOfSearchAreaNotice'
 import { JobListPanel } from './layout/JobListPanel'
 import { JobMapPanel } from './map/JobMapPanel'
 import { MapLegend } from './map/MapLegend'
@@ -49,6 +54,29 @@ export function App({
   // 手機版底部面板是否展開（桌面版忽略）
   const [isListExpanded, setIsListExpanded] = useState(true)
 
+  const [isCreatingJob, setIsCreatingJob] = useState(false)
+  // 剛存檔但不在目前搜尋範圍內的職缺；有值時顯示提示與「前往查看」
+  const [outOfAreaJob, setOutOfAreaJob] = useState<Job | null>(null)
+  // 「前往查看」要地圖移過去的位置；不改變搜尋中心與搜尋範圍
+  const [mapFocus, setMapFocus] = useState<MapFocus | null>(null)
+
+  // 新增成功（清單已重新查詢）：在搜尋範圍內就選取它，讓清單捲到該筆、地圖移到標記；
+  // 不在範圍內則維持搜尋中心與搜尋範圍，改以提示告知
+  function handleJobCreated(job: Job) {
+    setIsCreatingJob(false)
+    if (isWithinSearchArea(job.location, query)) {
+      setOutOfAreaJob(null)
+      setSelectedJobId(job.id)
+    } else {
+      setOutOfAreaJob(job)
+    }
+  }
+
+  function viewOutOfAreaJob(job: Job) {
+    setOutOfAreaJob(null)
+    setMapFocus({ location: job.location, label: job.title })
+  }
+
   // 點地圖標記：手機版面板若收合就先展開，清單才能捲到並顯示該筆
   function selectJobFromMap(jobId: string) {
     setSelectedJobId(jobId)
@@ -67,11 +95,20 @@ export function App({
               controls={
                 <>
                   {/* 手機版標題與說明擠在同一行，讓出地圖的高度 */}
-                  <div className="mb-2 flex flex-wrap items-baseline gap-x-2 md:mb-3 md:block">
-                    <h1 className="text-base font-bold md:text-2xl">JobMap 地圖找工作</h1>
-                    <p className="text-xs text-slate-500 md:text-sm">
-                      {searchCenterLabel(searchCenter)}周邊 {query.radiusKm} 公里內的職缺
-                    </p>
+                  <div className="mb-2 flex items-start gap-2 md:mb-3">
+                    <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 md:block">
+                      <h1 className="text-base font-bold md:text-2xl">JobMap 地圖找工作</h1>
+                      <p className="text-xs text-slate-500 md:text-sm">
+                        {searchCenterLabel(searchCenter)}周邊 {query.radiusKm} 公里內的職缺
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsCreatingJob(true)}
+                      className="shrink-0 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-emerald-700"
+                    >
+                      新增職缺
+                    </button>
                   </div>
                   {/* 預設位置提示放在面板的控制項區，手機版收合時也看得到 */}
                   {searchCenter?.source === 'defaultLocation' && (
@@ -101,6 +138,7 @@ export function App({
                 selectedJobId={selectedJobId}
                 onSelectJob={selectJobFromMap}
                 onUserMoveEnd={searchCenterControl.mapMoved}
+                focus={mapFocus}
                 topOverlay={
                   // 地圖上方正中：避開手機版左上與桌面版右下的齒輪、右上的縮放控制項與底部面板
                   <div className="flex w-full max-w-sm flex-col items-center gap-2">
@@ -113,12 +151,22 @@ export function App({
                     {searchCenterControl.canSearchThisArea && (
                       <SearchThisAreaButton onClick={searchCenterControl.searchThisArea} />
                     )}
+                    {outOfAreaJob && (
+                      <OutOfSearchAreaNotice
+                        message="已新增，但不在目前搜尋範圍內"
+                        onView={() => viewOutOfAreaJob(outOfAreaJob)}
+                        onDismiss={() => setOutOfAreaJob(null)}
+                      />
+                    )}
                   </div>
                 }
               />
             </section>
           </main>
           <TestPanel />
+          {isCreatingJob && (
+            <CreateJobDialog onCreated={handleJobCreated} onClose={() => setIsCreatingJob(false)} />
+          )}
         </BrowserServicesContext.Provider>
       </JobRepositoryContext.Provider>
     </QueryClientProvider>

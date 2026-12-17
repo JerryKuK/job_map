@@ -6,6 +6,8 @@ export interface JobStore {
   getAll(): readonly Job[]
   /** 找不到時回傳 undefined */
   findById(id: string): Job | undefined
+  /** 加入一筆職缺 */
+  add(job: Job): void
   /** 刪除指定職缺；找不到時回傳 false */
   remove(id: string): boolean
   replaceAll(jobs: readonly Job[]): void

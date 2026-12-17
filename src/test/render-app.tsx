@@ -16,6 +16,7 @@ import {
   TAIPEI_STATION_ADDRESS,
 } from './fake-address-search'
 import { fakeGeolocation, located } from './fake-geolocation'
+import { FakeLocationPicker } from './fake-location-picker'
 import { FakeMapView } from './fake-map-view'
 
 interface RenderAppOptions {
@@ -36,6 +37,7 @@ export function renderApp({
   const searchPreferencesStore = createLocalStorageSearchPreferencesStore()
   const browserServices: BrowserServices = {
     MapView: FakeMapView,
+    LocationPicker: FakeLocationPicker,
     geolocation,
     addressSearch,
   }

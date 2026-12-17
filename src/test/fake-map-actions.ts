@@ -11,3 +11,12 @@ export async function dragFakeMapTo(user: UserEvent, center: Coordinates) {
   await user.type(input, `${center.lat},${center.lng}`)
   await user.click(within(map).getByRole('button', { name: '拖曳地圖' }))
 }
+
+/** 在假選位置地圖上模擬使用者把圖釘拖到 location */
+export async function dragFakePinTo(user: UserEvent, location: Coordinates) {
+  const picker = screen.getByRole('region', { name: '假選位置地圖' })
+  const input = within(picker).getByRole('textbox', { name: '圖釘目標' })
+  await user.clear(input)
+  await user.type(input, `${location.lat},${location.lng}`)
+  await user.click(within(picker).getByRole('button', { name: '拖動圖釘' }))
+}
