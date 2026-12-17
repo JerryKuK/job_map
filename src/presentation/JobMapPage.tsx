@@ -15,8 +15,7 @@ import { SearchThisAreaButton } from './map/SearchThisAreaButton'
 import { DefaultLocationNotice } from './search/DefaultLocationNotice'
 import { SearchRadiusSlider } from './search/SearchRadiusSlider'
 import { searchCenterLabel } from './search/search-center-label'
-import { useSearchCenter } from './search/use-search-center'
-import { useSearchPreferences } from './search/use-search-preferences'
+import { useJobSearchQuery } from './search/use-job-search-query'
 import { SimulatedFailureBanner } from './test-panel/SimulatedFailureBanner'
 import { TestPanel } from './test-panel/TestPanel'
 
@@ -27,16 +26,15 @@ interface JobMapPageProps {
 /** JobMap 的畫面本體：清單面板、地圖、測試面板與新增職缺表單 */
 export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
   const browserServices = useBrowserServices()
-  // 搜尋範圍與分頁來自保存的搜尋偏好；搜尋中心來自定位、地圖中心或地址
-  const [preferences, updatePreferences] = useSearchPreferences(searchPreferencesStore)
-  const searchCenterControl = useSearchCenter(browserServices.geolocation)
+  const { query, searchCenterControl, changeRadius, changeEmploymentFilter } = useJobSearchQuery(
+    searchPreferencesStore,
+    browserServices.geolocation,
+  )
   const { searchCenter, myLocation, locating, returnToMyLocation } = searchCenterControl
-  const query = { ...preferences, center: searchCenter.coordinates }
-  const changeRadius = (radiusKm: number) => updatePreferences({ radiusKm })
   const browsing = useJobBrowsing({
     query,
     searchCenter,
-    showAllJobs: () => updatePreferences({ employmentFilter: 'all' }),
+    showAllJobs: () => changeEmploymentFilter('all'),
   })
   const tabsId = useId()
 
@@ -74,11 +72,7 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
               <div className="mb-2 md:mb-3">
                 <SearchRadiusSlider radiusKm={query.radiusKm} onChange={changeRadius} />
               </div>
-              <EmploymentTabs
-                idPrefix={tabsId}
-                query={query}
-                onChange={(employmentFilter) => updatePreferences({ employmentFilter })}
-              />
+              <EmploymentTabs idPrefix={tabsId} query={query} onChange={changeEmploymentFilter} />
               <MapLegend />
             </>
           }
