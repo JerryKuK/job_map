@@ -29,3 +29,6 @@ pnpm-debug.log*
 
 # Claude Code 的 worktree
 .claude/worktrees/
+
+# Playwright MCP 驗證時留下的紀錄與截圖
+.playwright-mcp/
