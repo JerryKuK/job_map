@@ -1,5 +1,5 @@
 import type { JobSearchQuery } from '../../application/job-search-query'
-import type { JobSelection } from '../../application/map-view'
+import type { JobSelection } from './job-selection'
 import type { Job } from '../../domain/job'
 import { LoadErrorState } from '../errors/LoadErrorState'
 import { JobListItem } from './JobListItem'

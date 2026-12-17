@@ -51,11 +51,6 @@ export type CameraMove = { readonly seq: number } & (
   | { readonly to: 'viewedLocation' }
 )
 
-/** 一次選取職缺的動作；每次選取都是新的物件，再選同一筆也會再移動一次 */
-export interface JobSelection {
-  readonly jobId: string
-}
-
 /** 查看的位置：按「前往查看」後地圖移過去並標示的職缺位置（見 GLOSSARY.md） */
 export interface ViewedLocation {
   readonly location: Coordinates

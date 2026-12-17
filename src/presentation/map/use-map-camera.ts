@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import type { CameraMove, JobSelection, ViewedLocation } from '../../application/map-view'
+import type { CameraMove, ViewedLocation } from '../../application/map-view'
+import type { JobSelection } from '../jobs/job-selection'
 import type { SearchCenter } from '../../application/search-center'
 
 interface MapCameraInputs {
@@ -23,8 +24,8 @@ export function useMapCamera(inputs: MapCameraInputs): CameraMove {
     move: { seq: 0, to: 'searchArea' },
   }))
   const changed = (key: keyof MapCameraInputs) => inputs[key] !== last.inputs[key]
-  if (!(['searchCenter', 'radiusKm', 'selection', 'viewedLocation'] as const).some(changed))
-    return last.move
+  // 逐一比對 MapCameraInputs 的每個欄位；加欄位時不必另外維護清單
+  if (!(Object.keys(inputs) as (keyof MapCameraInputs)[]).some(changed)) return last.move
 
   const seq = last.move.seq + 1
   let move = last.move

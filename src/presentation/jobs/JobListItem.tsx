@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { JobSelection } from '../../application/map-view'
+import type { JobSelection } from './job-selection'
 import type { JobWithDistance } from '../../domain/job-search'
 import { formatDistance } from './format'
 import { EmploymentTypeBadges, SalaryLines } from './JobEmploymentDetails'

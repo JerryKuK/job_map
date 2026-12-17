@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { JobSearchQuery } from '../../application/job-search-query'
-import type { JobSelection, ViewedLocation } from '../../application/map-view'
+import type { ViewedLocation } from '../../application/map-view'
+import type { JobSelection } from './job-selection'
 import type { SearchCenter } from '../../application/search-center'
 import type { Job } from '../../domain/job'
 import {
@@ -19,8 +20,8 @@ interface JobBrowsingOptions {
   readonly showAllJobs: () => void
 }
 
-/** 存檔後提示：職缺存好了，但不會出現在目前的清單中 */
-export interface SavedJobNoticeState {
+/** 畫面上的存檔後提示：要顯示的文字，以及「前往查看」與關閉兩個動作 */
+export interface SavedJobNoticeControl {
   readonly message: string
   /** 前往查看：不在搜尋範圍內時把地圖移過去；不符合目前分頁時切到「全部」並選取它 */
   readonly view: () => void
@@ -103,7 +104,7 @@ export function useJobBrowsing({ query, searchCenter, showAllJobs }: JobBrowsing
             message: savedJobNoticeMessage(savedJob.saved),
             view: () => viewSavedJob(savedJob.saved),
             dismiss: () => setSavedJob(null),
-          } satisfies SavedJobNoticeState)
+          } satisfies SavedJobNoticeControl)
         : null,
 
     /** 點清單中的一筆：選取它並開啟詳情 */

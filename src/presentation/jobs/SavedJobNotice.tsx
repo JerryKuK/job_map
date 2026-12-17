@@ -1,9 +1,9 @@
 import { useId } from 'react'
-import type { SavedJobNoticeState } from './use-job-browsing'
+import type { SavedJobNoticeControl } from './use-job-browsing'
 
 interface SavedJobNoticeProps {
   /** 提示文字（例如「已新增，但不在目前搜尋範圍內」）與「前往查看」、關閉兩個動作 */
-  readonly notice: SavedJobNoticeState
+  readonly notice: SavedJobNoticeControl
 }
 
 /**
