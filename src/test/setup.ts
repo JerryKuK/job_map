@@ -18,6 +18,8 @@ beforeEach(() => {
 afterEach(() => {
   // 未開啟 Vitest 的 globals，需手動在每個測試後卸載畫面
   cleanup()
+  // 搜尋偏好等瀏覽器保存的資料不可延續到下一個測試
+  localStorage.clear()
   server.resetHandlers()
   resetMockApiConfig()
   jobStore.replaceAll(createSeedJobs())
