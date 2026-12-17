@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import { createHttpClient } from './infrastructure/http-client'
 import { createApiJobRepository } from './infrastructure/job-api-repository'
+import { createLocalStorageSearchPreferencesStore } from './infrastructure/search-preferences-storage'
 import { App } from './presentation/App'
 import { createQueryClient } from './presentation/query-client'
 
@@ -19,9 +20,14 @@ if (!rootElement) {
 
 const queryClient = createQueryClient()
 const jobRepository = createApiJobRepository(createHttpClient())
+const searchPreferencesStore = createLocalStorageSearchPreferencesStore()
 
 createRoot(rootElement).render(
   <StrictMode>
-    <App queryClient={queryClient} jobRepository={jobRepository} />
+    <App
+      queryClient={queryClient}
+      jobRepository={jobRepository}
+      searchPreferencesStore={searchPreferencesStore}
+    />
   </StrictMode>,
 )
