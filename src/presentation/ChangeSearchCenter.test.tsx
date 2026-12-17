@@ -133,7 +133,7 @@ describe('地址搜尋', () => {
       within(fakeMap()).getByText('搜尋範圍圓 圓心 25.0330,121.5654 半徑 5 公里'),
     ).toBeInTheDocument()
     await waitFor(async () => expect(await listedTitles()).toEqual(['101 旁的職缺']))
-    expect(screen.getByText(`${TAIPEI_101_ADDRESS.address}周邊 5 公里內的職缺`)).toBeInTheDocument()
+    expect(screen.getByText('台灣台北市信義區信義路五段7號周邊 5 公里內的職缺')).toBeInTheDocument()
     expect(addressBox()).toHaveValue(TAIPEI_101_ADDRESS.address)
     expect(screen.queryByRole('listbox', { name: '地址建議' })).not.toBeInTheDocument()
   })

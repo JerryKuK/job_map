@@ -6,7 +6,10 @@ export interface Coordinates {
   readonly lng: number
 }
 
-/** 預設位置：無法取得我的位置時使用的台北車站座標 */
+/** 預設位置的名稱：無法取得我的位置時以台北車站代替 */
+export const DEFAULT_LOCATION_NAME = '台北車站'
+
+/** 預設位置（台北車站）的座標 */
 export const DEFAULT_LOCATION: Coordinates = { lat: 25.0478, lng: 121.517 }
 
 /** Haversine 公式使用的地球平均半徑（公里） */

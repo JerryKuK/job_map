@@ -1,4 +1,5 @@
 import type { GeolocationFailure } from '../../application/geolocation'
+import { DEFAULT_LOCATION_NAME } from '../../domain/coordinates'
 
 const REASON_TEXT: Record<GeolocationFailure, string> = {
   denied: '你沒有允許定位',
@@ -14,7 +15,7 @@ export function DefaultLocationNotice({ reason }: { reason: GeolocationFailure }
       aria-label="預設位置提示"
       className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
     >
-      {REASON_TEXT[reason]}，目前以台北車站作為搜尋中心，不是你的實際位置。
+      {REASON_TEXT[reason]}，目前以{DEFAULT_LOCATION_NAME}作為搜尋中心，不是你的實際位置。
     </p>
   )
 }
