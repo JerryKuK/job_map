@@ -46,12 +46,14 @@ export function TestPanel() {
   }, [isOpen, isConfirming])
 
   return (
-    <div className="fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2">
+    // 手機版放地圖左上角（右上是縮放控制項、下方是底部清單面板），面板往下展開；
+    // 桌面版放右下角（地圖區的右下角沒有其他控制項），面板往上展開
+    <div className="fixed top-3 left-3 z-40 flex flex-col-reverse items-start gap-2 md:top-auto md:right-4 md:bottom-4 md:left-auto md:flex-col md:items-end">
       {isOpen && (
         <div
           role="dialog"
           aria-labelledby={titleId}
-          className="w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white shadow-xl"
+          className="max-h-[calc(100dvh-5rem)] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl"
         >
           <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
             <h2 id={titleId} className="font-semibold text-slate-900">

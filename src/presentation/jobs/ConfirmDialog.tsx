@@ -1,4 +1,5 @@
 import { useEffect, useId } from 'react'
+import { createPortal } from 'react-dom'
 
 interface ConfirmDialogProps {
   readonly title: string
@@ -8,7 +9,10 @@ interface ConfirmDialogProps {
   readonly onCancel: () => void
 }
 
-/** 執行無法復原的操作前的確認框；按 Esc 等同取消 */
+/**
+ * 執行無法復原的操作前的確認框；按 Esc 等同取消。
+ * 以 portal 渲染在 body 底下，不受呼叫端所在的層疊環境（例如清單面板、測試面板）限制。
+ */
 export function ConfirmDialog({
   title,
   message,
@@ -27,7 +31,7 @@ export function ConfirmDialog({
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [onCancel])
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 p-4">
       <div
         role="alertdialog"
@@ -61,6 +65,7 @@ export function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
