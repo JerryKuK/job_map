@@ -3,8 +3,12 @@ import type { JobSearchQuery } from '../../application/job-search-query'
 import type { JobSelection, MapFocus } from '../../application/map-view'
 import type { SearchCenter } from '../../application/search-center'
 import type { Job } from '../../domain/job'
-import { useSavedJobHiddenReason } from './job-cache'
-import { savedJobNoticeMessage, type SaveAction, type SavedJob } from './saved-job-notice'
+import {
+  savedJobNoticeMessage,
+  useSavedJobHiddenReason,
+  type SaveAction,
+  type SavedJob,
+} from './saved-job-notice'
 
 interface JobBrowsingOptions {
   /** 目前的查詢條件：存檔後依它判斷職缺會不會出現在清單 */

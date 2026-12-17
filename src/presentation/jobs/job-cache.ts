@@ -1,4 +1,5 @@
 // 職缺快取：查詢、取得單筆、新增、更新、刪除、重設資料，以及每種寫入後要重新查詢哪些資料。
+// 存檔後的職缺為何不在清單中，判斷在 saved-job-notice.ts。
 //
 // 寫入的不變條件：重新查詢完成後才算成功。onSuccess 回傳 Promise，所以
 // - isPending 一直維持到清單更新完，按鈕的「儲存中…」不會提早消失
@@ -13,12 +14,11 @@ import {
   type QueryClient,
   type QueryKey,
 } from '@tanstack/react-query'
-import { useCallback } from 'react'
+import { useMemo } from 'react'
 import { JobNotFoundError } from '../../application/errors'
 import type { JobRepository } from '../../application/job-repository'
 import type { JobSearchQuery } from '../../application/job-search-query'
 import type { Job, JobDraft } from '../../domain/job'
-import type { JobSearchResult } from '../../domain/job-search'
 import { useJobRepository } from './job-repository-context'
 
 const jobKeys = {
@@ -122,38 +122,21 @@ export function useResetJobs(onReset?: () => void) {
   })
 }
 
-/** 存檔後的職缺不在目前清單中的原因；不在搜尋範圍內優先於不符合目前分頁 */
-export type SavedJobHiddenReason = 'outOfSearchArea' | 'filteredOut'
-
-const includesJob = (result: JobSearchResult, job: Job) =>
-  result.jobs.some((item) => item.job.id === job.id)
-
 /**
- * 回傳一個判斷函式：存檔後的職缺在查詢下不會出現在清單的原因，會出現時為 null。
- * 在新增、更新的 mutate 的 onSuccess 裡呼叫，此時清單已重新查詢（見檔頭的不變條件）。
- * - 目前清單含該職缺 → null
- * - 否則看同一搜尋中心與搜尋範圍下「全部」分頁的結果：含該職缺 → 不符合目前分頁，不含 → 不在搜尋範圍內
+ * 在畫面之外讀取職缺查詢的結果，與清單共用同一份快取：
+ * - cached：有快取就直接用，沒有才查詢
+ * - latest：一律重新查詢
  */
-export function useSavedJobHiddenReason() {
+export function useJobSearchReader() {
   const repository = useJobRepository()
   const queryClient = useQueryClient()
-  return useCallback(
-    async (job: Job, query: JobSearchQuery): Promise<SavedJobHiddenReason | null> => {
-      // 目前清單剛重新查詢過，直接用快取；沒有快取時才查詢
-      const current = await queryClient.ensureQueryData(jobSearchOptions(repository, query))
-      if (includesJob(current, job)) return null
-      if (query.employmentFilter === 'all') return 'outOfSearchArea'
-      try {
-        // 「全部」分頁的快取可能是存檔前的舊資料，一律重新查詢
-        const all = await queryClient.fetchQuery(
-          jobSearchOptions(repository, { ...query, employmentFilter: 'all' }),
-        )
-        return includesJob(all, job) ? 'filteredOut' : 'outOfSearchArea'
-      } catch {
-        // 查不到就無法分辨原因；存檔本身已成功，以較保守的「不在搜尋範圍內」提示
-        return 'outOfSearchArea'
-      }
-    },
+  return useMemo(
+    () => ({
+      cached: (query: JobSearchQuery) =>
+        queryClient.ensureQueryData(jobSearchOptions(repository, query)),
+      latest: (query: JobSearchQuery) =>
+        queryClient.fetchQuery(jobSearchOptions(repository, query)),
+    }),
     [queryClient, repository],
   )
 }
