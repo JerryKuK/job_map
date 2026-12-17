@@ -1,4 +1,5 @@
 import type { Job } from '../../domain/job'
+import { failureMessage } from '../errors/failure-message'
 import { JobFormDialog } from './JobFormDialog'
 import { useCreateJob } from './use-job-detail'
 
@@ -8,7 +9,7 @@ interface CreateJobDialogProps {
   readonly onClose: () => void
 }
 
-/** 新增職缺的表單；失敗時保留表單內容。失敗的分類訊息由工單 13 統一處理，這裡先給一般訊息 */
+/** 新增職缺的表單；失敗時依失敗種類顯示訊息，表單內容保留 */
 export function CreateJobDialog({ onCreated, onClose }: CreateJobDialogProps) {
   const createJob = useCreateJob()
   return (
@@ -16,7 +17,7 @@ export function CreateJobDialog({ onCreated, onClose }: CreateJobDialogProps) {
       mode="create"
       onSubmit={(draft) => createJob.mutate(draft, { onSuccess: onCreated })}
       submitting={createJob.isPending}
-      submitError={createJob.isError ? '新增失敗，請稍後再試' : null}
+      submitError={createJob.isError ? failureMessage(createJob.error) : null}
       onClose={onClose}
     />
   )

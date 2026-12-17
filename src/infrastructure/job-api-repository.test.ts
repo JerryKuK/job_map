@@ -82,7 +82,7 @@ describe('經由模擬 API 查詢職缺', () => {
   it('搜尋範圍不是 1 到 30 的整數時，模擬 API 拒絕請求', async () => {
     await expect(
       repository.search({ center: DEFAULT_LOCATION, radiusKm: 31, employmentFilter: 'all' }),
-    ).rejects.toMatchObject({ response: { status: 400 } })
+    ).rejects.toMatchObject({ cause: { response: { status: 400 } } })
   })
 
   it('回應格式不符時以 Zod 驗證失敗', async () => {
@@ -147,7 +147,7 @@ describe('經由模擬 API 新增職缺', () => {
   it('僱用類型與薪資不符規則時，模擬 API 拒絕新增', async () => {
     await expect(
       repository.create({ ...draft, employmentTypes: ['fullTime'] }),
-    ).rejects.toMatchObject({ response: { status: 400 } })
+    ).rejects.toMatchObject({ cause: { response: { status: 400 } } })
   })
 })
 

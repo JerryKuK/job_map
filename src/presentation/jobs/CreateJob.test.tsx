@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { TAIPEI_STATION_ADDRESS } from '../../test/fake-address-search'
 import { dragFakePinTo } from '../../test/fake-map-actions'
 import { makeJob, northOfDefaultLocation } from '../../test/job-fixtures'
-import { givenCreateJobFailsOnce, givenMockJobs } from '../../test/mock-api'
+import { givenMockJobs, givenWriteFailure } from '../../test/mock-api'
 import { renderApp } from '../../test/render-app'
 
 async function listedTitles() {
@@ -300,20 +300,26 @@ describe('新增後不在搜尋範圍內', () => {
 })
 
 describe('新增失敗', () => {
-  it('顯示錯誤訊息且表單內容保留，可直接重試', async () => {
+  it.each([
+    ['serverError', '伺服器發生錯誤，請稍後再試'],
+    ['offline', '無法連線，請檢查網路'],
+    ['timeout', '連線逾時，請再試一次'],
+  ] as const)('%s 時顯示「%s」且表單內容保留，改回正常後可直接重試', async (mode, message) => {
     const user = userEvent.setup()
     givenMockJobs([])
-    givenCreateJobFailsOnce()
-    renderApp()
+    givenWriteFailure(mode)
+    // 逾時固定 8 秒；測試注入較短的逾時，模擬 API 一樣永不回應
+    renderApp({ timeoutMs: 50 })
 
     const form = await openCreateForm(user)
     await fillValidPartTimeJob(user, form)
     await user.click(within(form).getByRole('button', { name: '新增' }))
 
-    expect(await within(form).findByRole('alert')).toHaveTextContent('新增失敗，請稍後再試')
+    expect(await within(form).findByRole('alert')).toHaveTextContent(message)
     expect(within(form).getByRole('textbox', { name: '職稱' })).toHaveValue('咖啡師')
     expect(within(form).getByRole('textbox', { name: '時薪最高' })).toHaveValue('230')
 
+    givenWriteFailure('normal')
     await user.click(within(form).getByRole('button', { name: '新增' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

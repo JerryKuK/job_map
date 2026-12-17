@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { givenStoredJobs, givenStoredSearchPreferences } from '../test/browser-storage'
 import { makeJob, northOfDefaultLocation } from '../test/job-fixtures'
-import { givenMockJobs, givenResetJobsFails } from '../test/mock-api'
+import { givenMockJobs, givenWriteFailure } from '../test/mock-api'
 import { renderApp } from '../test/render-app'
 
 async function listedTitles() {
@@ -128,8 +128,8 @@ describe('重設資料', () => {
     expect(await screen.findByRole('tab', { name: '全部 100' })).toBeInTheDocument()
   })
 
-  it('重設失敗時顯示錯誤，職缺不變', async () => {
-    givenResetJobsFails()
+  it('重設失敗時依失敗種類顯示錯誤，職缺不變', async () => {
+    givenWriteFailure('offline')
     givenOnlyUserJobs()
     renderApp()
     expect(await listedTitles()).toEqual(['使用者留下的職缺'])
@@ -137,7 +137,9 @@ describe('重設資料', () => {
     const { user, panel, confirm } = await startReset()
     await user.click(within(confirm).getByRole('button', { name: '確定重設' }))
 
-    expect(await within(panel).findByRole('alert')).toHaveTextContent('重設失敗')
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      '重設失敗：無法連線，請檢查網路',
+    )
     expect(await listedTitles()).toEqual(['使用者留下的職缺'])
   })
 })

@@ -15,3 +15,17 @@ export class JobNotFoundError extends Error {
     this.name = 'JobNotFoundError'
   }
 }
+
+/** 請求失敗的種類；格式錯誤另以 MalformedResponseError 表示 */
+export type RequestFailureKind = 'serverError' | 'offline' | 'timeout'
+
+/** 請求沒有成功完成：伺服器錯誤（有錯誤回應）、斷線（沒有回應）或逾時 */
+export class RequestFailedError extends Error {
+  readonly kind: RequestFailureKind
+
+  constructor(kind: RequestFailureKind, options?: { cause?: unknown }) {
+    super(`請求失敗：${kind}`, options)
+    this.name = 'RequestFailedError'
+    this.kind = kind
+  }
+}

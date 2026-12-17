@@ -4,7 +4,7 @@ import { EMPLOYMENT_FILTERS, searchJobs, type EmploymentFilter } from '../../dom
 import type { Job } from '../../domain/job'
 import { isValidSearchRadius } from '../../domain/search-radius'
 import { jobDraftSchema } from '../job-api-schema'
-import { mockApiConfig } from './config'
+import { getMockApiSettings } from './config'
 import type { JobStore } from './job-store'
 import { createLocalStorageJobStore } from './local-storage-job-store'
 import { createSeedJobs } from './seed-jobs'
@@ -19,6 +19,31 @@ function isEmploymentFilter(value: string | null): value is EmploymentFilter {
   return EMPLOYMENT_FILTERS.includes(value as EmploymentFilter)
 }
 
+/**
+ * 依失敗設定決定是否要讓這個請求失敗；先等設定的延遲，回傳 null 表示照常處理。
+ * 「讀取」設定影響 GET，「寫入」設定影響 POST／PUT／DELETE 與重設資料。
+ */
+async function simulateFailure(kind: 'read' | 'write'): Promise<Response | null> {
+  const settings = getMockApiSettings()
+  await delay(settings.delayMs)
+  switch (kind === 'read' ? settings.read : settings.write) {
+    case 'serverError':
+      return HttpResponse.json({ message: '模擬的伺服器錯誤' }, { status: 500 })
+    case 'offline':
+      // 以網路錯誤結束請求，等同斷線
+      return HttpResponse.error()
+    case 'timeout':
+      // 永不回應，由前端的 8 秒逾時中止請求
+      await delay('infinite')
+      return HttpResponse.error()
+    case 'malformed':
+      // 回應不符合格式的資料，讓前端的 Zod 驗證失敗
+      return HttpResponse.json({ unexpected: true })
+    case 'normal':
+      return null
+  }
+}
+
 /** 建立模擬 API 的請求處理器；職缺的距離篩選、排序與筆數統計都在這裡完成（ADR 0001） */
 export function createHandlers(store: JobStore) {
   return [
@@ -27,7 +52,8 @@ export function createHandlers(store: JobStore) {
 
     // 查詢職缺：GET /api/jobs?lat=&lng=&radiusKm=&employmentType=all|fullTime|partTime
     http.get('/api/jobs', async ({ request }) => {
-      await delay(mockApiConfig.delayMs)
+      const failure = await simulateFailure('read')
+      if (failure) return failure
 
       const params = new URL(request.url).searchParams
       const lat = parseNumberParam(params, 'lat')
@@ -51,7 +77,8 @@ export function createHandlers(store: JobStore) {
 
     // 取得單筆職缺：GET /api/jobs/:id
     http.get<{ id: string }>('/api/jobs/:id', async ({ params }) => {
-      await delay(mockApiConfig.delayMs)
+      const failure = await simulateFailure('read')
+      if (failure) return failure
 
       const job = store.findById(params.id)
       if (!job) {
@@ -62,7 +89,8 @@ export function createHandlers(store: JobStore) {
 
     // 新增職缺：POST /api/jobs，識別碼與刊登時間在這裡產生，成功回 201 與新增後的職缺
     http.post('/api/jobs', async ({ request }) => {
-      await delay(mockApiConfig.delayMs)
+      const failure = await simulateFailure('write')
+      if (failure) return failure
 
       const draft = jobDraftSchema.safeParse(await request.json().catch(() => undefined))
       if (!draft.success) {
@@ -79,7 +107,8 @@ export function createHandlers(store: JobStore) {
 
     // 刪除職缺：DELETE /api/jobs/:id，成功回 204
     http.delete<{ id: string }>('/api/jobs/:id', async ({ params }) => {
-      await delay(mockApiConfig.delayMs)
+      const failure = await simulateFailure('write')
+      if (failure) return failure
 
       if (!store.remove(params.id)) {
         return HttpResponse.json({ message: '找不到這筆職缺' }, { status: 404 })
@@ -89,7 +118,8 @@ export function createHandlers(store: JobStore) {
 
     // 重設資料：POST /api/jobs/reset，把職缺還原成初始資料，成功回 204
     http.post('/api/jobs/reset', async () => {
-      await delay(mockApiConfig.delayMs)
+      const failure = await simulateFailure('write')
+      if (failure) return failure
 
       store.replaceAll(createSeedJobs())
       return new HttpResponse(null, { status: 204 })

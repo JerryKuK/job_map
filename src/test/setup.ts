@@ -2,7 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest'
-import { mockApiConfig, resetMockApiConfig } from '../infrastructure/mock-api/config'
+import { resetMockApiSettings, updateMockApiSettings } from '../infrastructure/mock-api/config'
 import { server } from '../infrastructure/mock-api/node'
 
 // jsdom 沒有實作 scrollIntoView（清單捲到選取的職缺時會呼叫），補上空實作
@@ -13,7 +13,7 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 
 beforeEach(() => {
   // 測試不必等模擬延遲；需要延遲的測試自行調整
-  mockApiConfig.delayMs = 0
+  updateMockApiSettings({ delayMs: 0 })
 })
 
 afterEach(() => {
@@ -22,7 +22,8 @@ afterEach(() => {
   // 搜尋偏好與模擬 API 的職缺都存在 localStorage，清空後職缺回到初始資料
   localStorage.clear()
   server.resetHandlers()
-  resetMockApiConfig()
+  // 失敗設定與延遲還原成預設，相當於重新整理
+  resetMockApiSettings()
 })
 
 afterAll(() => server.close())

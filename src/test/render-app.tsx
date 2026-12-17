@@ -6,6 +6,7 @@ import type { GeolocationService } from '../application/geolocation'
 import { DEFAULT_LOCATION } from '../domain/coordinates'
 import { createHttpClient } from '../infrastructure/http-client'
 import { createApiJobRepository } from '../infrastructure/job-api-repository'
+import { mockApiFailureSimulation } from '../infrastructure/mock-api/config'
 import { createLocalStorageSearchPreferencesStore } from '../infrastructure/search-preferences-storage'
 import { App } from '../presentation/App'
 import type { BrowserServices } from '../presentation/browser-services'
@@ -24,15 +25,18 @@ interface RenderAppOptions {
   readonly geolocation?: GeolocationService
   /** 假的地址搜尋；未指定時可以搜到台北 101 與台北車站 */
   readonly addressSearch?: AddressSearchService
+  /** 請求逾時毫秒數；未指定時與正式版相同（8 秒），逾時測試傳入較小的值 */
+  readonly timeoutMs?: number
 }
 
 export function renderApp({
   geolocation = fakeGeolocation(located(DEFAULT_LOCATION)),
   addressSearch = fakeAddressSearch([TAIPEI_101_ADDRESS, TAIPEI_STATION_ADDRESS]),
+  timeoutMs,
 }: RenderAppOptions = {}) {
   // 每個測試建立新的 QueryClient，避免快取互相影響
   const queryClient = createQueryClient()
-  const jobRepository = createApiJobRepository(createHttpClient())
+  const jobRepository = createApiJobRepository(createHttpClient({ timeoutMs }))
   // 搜尋偏好存在 jsdom 的真 localStorage，卸載後再渲染一次即相當於重新整理；每個測試後由 setup.ts 清空
   const searchPreferencesStore = createLocalStorageSearchPreferencesStore()
   const browserServices: BrowserServices = {
@@ -47,6 +51,7 @@ export function renderApp({
       jobRepository={jobRepository}
       searchPreferencesStore={searchPreferencesStore}
       browserServices={browserServices}
+      failureSimulation={mockApiFailureSimulation}
     />,
   )
 }

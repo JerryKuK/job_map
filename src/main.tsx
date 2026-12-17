@@ -10,6 +10,7 @@ import {
 } from './infrastructure/google-maps/google-map-view'
 import { createHttpClient } from './infrastructure/http-client'
 import { createApiJobRepository } from './infrastructure/job-api-repository'
+import { mockApiFailureSimulation } from './infrastructure/mock-api/config'
 import { createLocalStorageSearchPreferencesStore } from './infrastructure/search-preferences-storage'
 import { App } from './presentation/App'
 import { createQueryClient } from './presentation/query-client'
@@ -49,6 +50,7 @@ createRoot(rootElement).render(
       jobRepository={jobRepository}
       searchPreferencesStore={searchPreferencesStore}
       browserServices={browserServices}
+      failureSimulation={mockApiFailureSimulation}
     />
   </StrictMode>,
 )

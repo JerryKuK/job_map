@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import { FailureSettingsSection } from './FailureSettingsSection'
 import { ResetDataSection } from './ResetDataSection'
 
 /** 齒輪圖示 */
@@ -23,7 +24,6 @@ function GearIcon() {
 /**
  * 畫面角落的齒輪按鈕與測試面板，所有人都看得到。
  * 面板不遮住畫面（非強制回應），方便一邊調整設定一邊觀察結果；
- * 工單 13 的讀取／寫入失敗選單與延遲設定，以新的 TestPanelSection 加在「資料」區塊之前即可。
  */
 export function TestPanel() {
   const [isOpen, setIsOpen] = useState(false)
@@ -68,6 +68,7 @@ export function TestPanel() {
             </button>
           </header>
           <div className="space-y-5 p-4">
+            <FailureSettingsSection />
             <ResetDataSection onConfirmingChange={setIsConfirming} />
           </div>
         </div>

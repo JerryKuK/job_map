@@ -1,5 +1,6 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import type { FailureSimulation } from '../application/failure-simulation'
 import type { JobRepository } from '../application/job-repository'
 import { createDefaultJobSearchQuery } from '../application/job-search-query'
 import type { MapFocus } from '../application/map-view'
@@ -22,6 +23,8 @@ import { DefaultLocationNotice } from './search/DefaultLocationNotice'
 import { searchCenterLabel } from './search/search-center-label'
 import { useSearchCenter } from './search/use-search-center'
 import { useSearchPreferences } from './search/use-search-preferences'
+import { FailureSimulationContext } from './test-panel/failure-simulation-context'
+import { SimulatedFailureBanner } from './test-panel/SimulatedFailureBanner'
 import { TestPanel } from './test-panel/TestPanel'
 
 interface AppProps {
@@ -29,6 +32,8 @@ interface AppProps {
   readonly jobRepository: JobRepository
   readonly searchPreferencesStore: SearchPreferencesStore
   readonly browserServices: BrowserServices
+  /** 模擬 API 的失敗設定（測試面板使用） */
+  readonly failureSimulation: FailureSimulation
 }
 
 // JobMap 的根元件；依賴由組裝點（main.tsx）注入
@@ -37,6 +42,7 @@ export function App({
   jobRepository,
   searchPreferencesStore,
   browserServices,
+  failureSimulation,
 }: AppProps) {
   // 搜尋範圍與分頁來自保存的搜尋偏好；搜尋中心來自定位，第一次定位有結果前暫用預設位置
   const [baseQuery] = useState(createDefaultJobSearchQuery)
@@ -87,86 +93,96 @@ export function App({
     <QueryClientProvider client={queryClient}>
       <JobRepositoryContext.Provider value={jobRepository}>
         <BrowserServicesContext.Provider value={browserServices}>
-          {/* 整頁固定為視窗高度不捲動：桌面左清單右地圖，手機上地圖下面板；斷點 768px（md） */}
-          <main className="flex h-dvh flex-col overflow-hidden bg-slate-50 text-slate-800 md:flex-row">
-            <JobListPanel
-              expanded={isListExpanded}
-              onExpandedChange={setIsListExpanded}
-              controls={
-                <>
-                  {/* 手機版標題與說明擠在同一行，讓出地圖的高度 */}
-                  <div className="mb-2 flex items-start gap-2 md:mb-3">
-                    <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 md:block">
-                      <h1 className="text-base font-bold md:text-2xl">JobMap 地圖找工作</h1>
-                      <p className="text-xs text-slate-500 md:text-sm">
-                        {searchCenterLabel(searchCenter)}周邊 {query.radiusKm} 公里內的職缺
-                      </p>
+          <FailureSimulationContext.Provider value={failureSimulation}>
+            {/* 整頁固定為視窗高度不捲動：桌面左清單右地圖，手機上地圖下面板；斷點 768px（md） */}
+            <main className="flex h-dvh flex-col overflow-hidden bg-slate-50 text-slate-800 md:flex-row">
+              <JobListPanel
+                expanded={isListExpanded}
+                onExpandedChange={setIsListExpanded}
+                controls={
+                  <>
+                    {/* 手機版標題與說明擠在同一行，讓出地圖的高度 */}
+                    <div className="mb-2 flex items-start gap-2 md:mb-3">
+                      <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 md:block">
+                        <h1 className="text-base font-bold md:text-2xl">JobMap 地圖找工作</h1>
+                        <p className="text-xs text-slate-500 md:text-sm">
+                          {searchCenterLabel(searchCenter)}周邊 {query.radiusKm} 公里內的職缺
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsCreatingJob(true)}
+                        className="shrink-0 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-emerald-700"
+                      >
+                        新增職缺
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsCreatingJob(true)}
-                      className="shrink-0 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-emerald-700"
-                    >
-                      新增職缺
-                    </button>
-                  </div>
-                  {/* 預設位置提示放在面板的控制項區，手機版收合時也看得到 */}
-                  {searchCenter?.source === 'defaultLocation' && (
+                    {/* 預設位置提示放在面板的控制項區，手機版收合時也看得到 */}
+                    {searchCenter?.source === 'defaultLocation' && (
+                      <div className="mb-2 md:mb-3">
+                        <DefaultLocationNotice reason={searchCenter.reason} />
+                      </div>
+                    )}
                     <div className="mb-2 md:mb-3">
-                      <DefaultLocationNotice reason={searchCenter.reason} />
+                      <SearchRadiusSlider radiusKm={query.radiusKm} onChange={changeRadius} />
                     </div>
-                  )}
-                  <div className="mb-2 md:mb-3">
-                    <SearchRadiusSlider radiusKm={query.radiusKm} onChange={changeRadius} />
-                  </div>
-                  <EmploymentTabs
-                    query={query}
-                    onChange={(employmentFilter) => updatePreferences({ employmentFilter })}
-                  />
-                  <MapLegend />
-                </>
-              }
-            >
-              <JobList query={query} selectedJobId={selectedJobId} onSelectJob={setSelectedJobId} />
-            </JobListPanel>
-            <section aria-label="地圖" className="relative min-h-0 flex-1">
-              <JobMapPanel
-                query={query}
-                myLocation={myLocation}
-                locating={locating}
-                onReturnToMyLocation={() => void returnToMyLocation()}
-                selectedJobId={selectedJobId}
-                onSelectJob={selectJobFromMap}
-                onUserMoveEnd={searchCenterControl.mapMoved}
-                focus={mapFocus}
-                topOverlay={
-                  // 地圖上方正中：避開手機版左上與桌面版右下的齒輪、右上的縮放控制項與底部面板
-                  <div className="flex w-full max-w-sm flex-col items-center gap-2">
-                    <AddressSearchBox
-                      label="搜尋地址"
-                      hideLabel
-                      placeholder="輸入地址，換到別處找工作"
-                      onSelect={searchCenterControl.selectAddress}
+                    <EmploymentTabs
+                      query={query}
+                      onChange={(employmentFilter) => updatePreferences({ employmentFilter })}
                     />
-                    {searchCenterControl.canSearchThisArea && (
-                      <SearchThisAreaButton onClick={searchCenterControl.searchThisArea} />
-                    )}
-                    {outOfAreaJob && (
-                      <OutOfSearchAreaNotice
-                        message="已新增，但不在目前搜尋範圍內"
-                        onView={() => viewOutOfAreaJob(outOfAreaJob)}
-                        onDismiss={() => setOutOfAreaJob(null)}
-                      />
-                    )}
-                  </div>
+                    <MapLegend />
+                  </>
                 }
+              >
+                <JobList
+                  query={query}
+                  selectedJobId={selectedJobId}
+                  onSelectJob={setSelectedJobId}
+                />
+              </JobListPanel>
+              <section aria-label="地圖" className="relative min-h-0 flex-1">
+                <JobMapPanel
+                  query={query}
+                  myLocation={myLocation}
+                  locating={locating}
+                  onReturnToMyLocation={() => void returnToMyLocation()}
+                  selectedJobId={selectedJobId}
+                  onSelectJob={selectJobFromMap}
+                  onUserMoveEnd={searchCenterControl.mapMoved}
+                  focus={mapFocus}
+                  topOverlay={
+                    // 地圖上方正中：避開手機版左上與桌面版右下的齒輪、右上的縮放控制項與底部面板
+                    <div className="flex w-full max-w-sm flex-col items-center gap-2">
+                      <AddressSearchBox
+                        label="搜尋地址"
+                        hideLabel
+                        placeholder="輸入地址，換到別處找工作"
+                        onSelect={searchCenterControl.selectAddress}
+                      />
+                      {searchCenterControl.canSearchThisArea && (
+                        <SearchThisAreaButton onClick={searchCenterControl.searchThisArea} />
+                      )}
+                      {outOfAreaJob && (
+                        <OutOfSearchAreaNotice
+                          message="已新增，但不在目前搜尋範圍內"
+                          onView={() => viewOutOfAreaJob(outOfAreaJob)}
+                          onDismiss={() => setOutOfAreaJob(null)}
+                        />
+                      )}
+                    </div>
+                  }
+                />
+              </section>
+            </main>
+            <SimulatedFailureBanner />
+            <TestPanel />
+            {isCreatingJob && (
+              <CreateJobDialog
+                onCreated={handleJobCreated}
+                onClose={() => setIsCreatingJob(false)}
               />
-            </section>
-          </main>
-          <TestPanel />
-          {isCreatingJob && (
-            <CreateJobDialog onCreated={handleJobCreated} onClose={() => setIsCreatingJob(false)} />
-          )}
+            )}
+          </FailureSimulationContext.Provider>
         </BrowserServicesContext.Provider>
       </JobRepositoryContext.Provider>
     </QueryClientProvider>

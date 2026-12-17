@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { failureMessage } from '../errors/failure-message'
 import { ConfirmDialog } from '../jobs/ConfirmDialog'
 import { TestPanelSection } from './TestPanelSection'
 import { useResetJobs } from './use-reset-jobs'
@@ -40,10 +41,9 @@ export function ResetDataSection({ onConfirmingChange }: ResetDataSectionProps) 
             已還原成初始資料
           </p>
         )}
-        {/* 失敗種類的分類訊息由工單 13 統一處理，這裡先給基本提示 */}
         {resetJobs.isError && (
           <p role="alert" className="text-sm text-red-700">
-            重設失敗，請稍後再試
+            重設失敗：{failureMessage(resetJobs.error)}
           </p>
         )}
       </div>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { JobSearchQuery } from '../../application/job-search-query'
 import type { Job } from '../../domain/job'
+import { LoadErrorState } from '../errors/LoadErrorState'
 import { JobDetailDialog } from './JobDetailDialog'
 import { JobListItem } from './JobListItem'
 import { useJobSearch } from './use-job-search'
@@ -33,14 +34,15 @@ interface JobListProps {
   readonly onSelectJob?: (jobId: string) => void
 }
 
-/** 依查詢條件顯示職缺清單（載入中、查無職缺、清單三種狀態） */
+/** 依查詢條件顯示職缺清單（載入中、讀取失敗、查無職缺、清單四種狀態） */
 export function JobList({ query, selectedJobId = null, onSelectJob }: JobListProps) {
-  const { data, isPending, isError } = useJobSearch(query)
+  const { data, isPending, error, refetch, isFetching } = useJobSearch(query)
   const [detailJob, setDetailJob] = useState<Job | null>(null)
 
   if (isPending) return <LoadingState />
-  // 失敗的分類與重試畫面由工單 13 處理，這裡先給最基本的提示
-  if (isError) return <p className="text-sm text-red-700">無法載入職缺</p>
+  if (error) {
+    return <LoadErrorState error={error} onRetry={() => void refetch()} retrying={isFetching} />
+  }
   if (data.jobs.length === 0) return <EmptyState />
 
   return (

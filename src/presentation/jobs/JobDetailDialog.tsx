@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { JobNotFoundError } from '../../application/errors'
 import type { Job } from '../../domain/job'
+import { failureMessage } from '../errors/failure-message'
 import { ConfirmDialog } from './ConfirmDialog'
 import {
   EMPLOYMENT_TYPE_BADGE_STYLES,
@@ -11,11 +12,13 @@ import {
 } from './format'
 import { useDeleteJob, useJobDetail } from './use-job-detail'
 
-/** 找不到職缺時顯示原因；其他失敗的分類訊息由工單 13 統一處理，這裡先給基本提示 */
-function ErrorMessage({ error, fallback }: { error: Error; fallback: string }) {
+/** 讀取最新內容失敗：依失敗種類顯示訊息；找不到職缺時直接說明原因 */
+function LoadErrorMessage({ error }: { error: Error }) {
   return (
     <p role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">
-      {error instanceof JobNotFoundError ? error.message : fallback}
+      {error instanceof JobNotFoundError
+        ? error.message
+        : `無法載入最新的職缺內容：${failureMessage(error)}`}
     </p>
   )
 }
@@ -23,7 +26,7 @@ function ErrorMessage({ error, fallback }: { error: Error; fallback: string }) {
 function DeleteErrorMessage({ error }: { error: Error }) {
   return (
     <p role="alert" className="mr-auto text-sm text-red-700">
-      {error instanceof JobNotFoundError ? `刪除失敗：${error.message}` : '刪除失敗，請稍後再試'}
+      刪除失敗：{failureMessage(error)}
     </p>
   )
 }
@@ -85,7 +88,7 @@ export function JobDetailDialog({ job: initialJob, onClose }: JobDetailDialogPro
         </header>
 
         <div className="space-y-4 overflow-y-auto p-5 text-sm text-slate-700">
-          {loadError && <ErrorMessage error={loadError} fallback="無法載入最新的職缺內容" />}
+          {loadError && <LoadErrorMessage error={loadError} />}
           <div className="flex flex-wrap gap-2">
             {job.employmentTypes.map((type) => (
               <span

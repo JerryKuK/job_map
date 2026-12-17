@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { makeJob, northOfDefaultLocation } from '../../test/job-fixtures'
-import { givenMockJobs } from '../../test/mock-api'
+import { givenMockJobs, givenReadFailure, givenWriteFailure } from '../../test/mock-api'
 import { renderApp } from '../../test/render-app'
 
 const storeManager = makeJob({
@@ -68,6 +68,20 @@ describe('職缺詳情', () => {
     )
   })
 
+  it('讀取最新內容失敗時依失敗種類顯示訊息，仍顯示清單帶來的內容', async () => {
+    givenMockJobs([storeManager])
+    renderApp()
+    await screen.findByRole('list', { name: '職缺清單' })
+    givenReadFailure('malformed')
+
+    const { detail } = await openDetail('門市店長')
+
+    expect(await within(detail).findByRole('alert')).toHaveTextContent(
+      '無法載入最新的職缺內容：資料格式不正確',
+    )
+    expect(within(detail).getByText('負責門市營運與排班')).toBeInTheDocument()
+  })
+
   it('按「關閉」會關閉詳情', async () => {
     givenMockJobs([storeManager])
     renderApp()
@@ -130,5 +144,33 @@ describe('刪除職缺', () => {
 
     expect(await screen.findByText('刪除失敗：找不到這筆職缺，可能已被刪除')).toBeInTheDocument()
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['serverError', '伺服器發生錯誤，請稍後再試'],
+    ['offline', '無法連線，請檢查網路'],
+    ['timeout', '連線逾時，請再試一次'],
+  ] as const)('%s 時顯示「刪除失敗：%s」，職缺保留，改回正常後可再刪除', async (mode, message) => {
+    givenMockJobs([storeManager, barista])
+    // 逾時固定 8 秒；測試注入較短的逾時，模擬 API 一樣永不回應
+    renderApp({ timeoutMs: 50 })
+
+    const { user, detail } = await openDetail('門市店長')
+    givenWriteFailure(mode)
+    await user.click(within(detail).getByRole('button', { name: '刪除' }))
+    const confirm = screen.getByRole('alertdialog', { name: '確定要刪除這筆職缺？' })
+    await user.click(within(confirm).getByRole('button', { name: '確定刪除' }))
+
+    expect(await within(detail).findByText(`刪除失敗：${message}`)).toBeInTheDocument()
+    expect(listedTitles()).toEqual(['門市店長', '咖啡師'])
+
+    givenWriteFailure('normal')
+    await user.click(within(detail).getByRole('button', { name: '刪除' }))
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: '確定刪除' }),
+    )
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(listedTitles()).toEqual(['咖啡師'])
   })
 })
