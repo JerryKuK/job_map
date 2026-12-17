@@ -2,6 +2,14 @@
 // 實作見 local-storage-job-store.ts
 import type { Job } from '../../domain/job'
 
+/** 職缺存不進去（例如瀏覽器的儲存空間已滿或被停用）；新增、取代、刪除、整批取代都可能拋出 */
+export class JobStoreWriteError extends Error {
+  constructor(options?: ErrorOptions) {
+    super('職缺無法保存', options)
+    this.name = 'JobStoreWriteError'
+  }
+}
+
 export interface JobStore {
   getAll(): readonly Job[]
   /** 找不到時回傳 undefined */

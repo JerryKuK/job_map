@@ -1,6 +1,6 @@
 // 職缺 API 回應的 Zod schema
 import * as z from 'zod'
-import { salaryRuleViolations, type JobDraft } from '../domain/job'
+import { JOB_TEXT_MAX_LENGTH, salaryRuleViolations, type JobDraft } from '../domain/job'
 
 const coordinatesSchema = z.object({ lat: z.number(), lng: z.number() })
 
@@ -32,8 +32,20 @@ function checkSalaryRules(
   }
 }
 
-/** 新增職缺的請求內容（識別碼與刊登時間由 API 產生） */
-export const jobDraftSchema = z.object(jobDraftShape).superRefine(checkSalaryRules)
+/**
+ * 新增、更新職缺的請求內容（識別碼與刊登時間由 API 產生）。
+ * 字數上限只在寫入時檢查，不放進 jobSchema：否則已保存的職缺只要有一筆超過上限，
+ * 整份資料就會被判為格式不符而還原成初始職缺。
+ */
+export const jobDraftSchema = z
+  .object({
+    ...jobDraftShape,
+    title: z.string().max(JOB_TEXT_MAX_LENGTH.title),
+    companyName: z.string().max(JOB_TEXT_MAX_LENGTH.companyName),
+    address: z.string().max(JOB_TEXT_MAX_LENGTH.address),
+    description: z.string().max(JOB_TEXT_MAX_LENGTH.description),
+  })
+  .superRefine(checkSalaryRules)
 
 export const jobSchema = z
   .object({ id: z.string().min(1), ...jobDraftShape, postedAt: z.iso.datetime() })

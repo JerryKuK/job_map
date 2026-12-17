@@ -3,11 +3,13 @@ import * as z from 'zod'
 import type { Coordinates } from '../../domain/coordinates'
 import {
   isValidSalaryAmount,
+  JOB_TEXT_MAX_LENGTH,
   SALARY_KIND_OF,
   salaryRangeViolation,
   salaryRuleViolations,
   type EmploymentType,
   type JobDraft,
+  type JobTextField,
   type SalaryKind,
   type SalaryRange,
 } from '../../domain/job'
@@ -89,21 +91,37 @@ function salaryRangeOf(values: JobFormValues, kind: SalaryKind): SalaryRange {
   return { min: toAmount(values[fields.min]), max: toAmount(values[fields.max]) }
 }
 
-const requiredText = (message: string) => z.string().trim().min(1, message)
+const JOB_TEXT_LABELS: Record<JobTextField, string> = {
+  title: '職稱',
+  companyName: '公司名稱',
+  address: '地址',
+  description: '描述',
+}
+
+/** 必填且不超過字數上限的文字欄位（頭尾空白不計）；上限與 API 相同，由 domain 提供 */
+const requiredText = (field: JobTextField, requiredMessage: string) =>
+  z
+    .string()
+    .trim()
+    .min(1, requiredMessage)
+    .max(
+      JOB_TEXT_MAX_LENGTH[field],
+      `${JOB_TEXT_LABELS[field]}最多 ${JOB_TEXT_MAX_LENGTH[field]} 個字`,
+    )
 
 const jobFormSchema = z
   .object({
-    title: requiredText('請填寫職稱'),
-    companyName: requiredText('請填寫公司名稱'),
+    title: requiredText('title', '請填寫職稱'),
+    companyName: requiredText('companyName', '請填寫公司名稱'),
     fullTime: z.boolean(),
     partTime: z.boolean(),
     monthlyMin: z.string(),
     monthlyMax: z.string(),
     hourlyMin: z.string(),
     hourlyMax: z.string(),
-    address: requiredText('請輸入地址並從建議中選取'),
+    address: requiredText('address', '請輸入地址並從建議中選取'),
     location: z.object({ lat: z.number(), lng: z.number() }).nullable(),
-    description: requiredText('請填寫描述'),
+    description: requiredText('description', '請填寫描述'),
   })
   // 欄位都是字串與布林，不會有型別錯誤，所以這裡的跨欄位檢查一定會執行
   .superRefine((values, ctx) => {

@@ -5,7 +5,7 @@ import type { Job } from '../../domain/job'
 import { isValidSearchRadius } from '../../domain/search-radius'
 import { jobDraftSchema } from '../job-api-schema'
 import { getMockApiSettings } from './config'
-import type { JobStore } from './job-store'
+import { JobStoreWriteError, type JobStore } from './job-store'
 import { createLocalStorageJobStore } from './local-storage-job-store'
 import { createSeedJobs } from './seed-jobs'
 
@@ -23,6 +23,19 @@ async function parseJobDraft(request: Request) {
 }
 
 const invalidDraft = () => HttpResponse.json({ message: '職缺內容不正確' }, { status: 400 })
+
+/**
+ * 執行會寫入職缺的動作；存不進去（瀏覽器儲存空間已滿或被停用）時回 507，
+ * 讓前端顯示失敗，而不是回報成功卻沒有保存。
+ */
+function respondAfterWrite(write: () => Response): Response {
+  try {
+    return write()
+  } catch (error) {
+    if (!(error instanceof JobStoreWriteError)) throw error
+    return HttpResponse.json({ message: '儲存空間不足，無法保存' }, { status: 507 })
+  }
+}
 
 /**
  * 依失敗設定決定是否要讓這個請求失敗；先等設定的延遲，回傳 null 表示照常處理。
@@ -101,8 +114,10 @@ export function createHandlers(store: JobStore) {
         ...draft.data,
         postedAt: new Date().toISOString(),
       }
-      store.add(job)
-      return HttpResponse.json(job, { status: 201 })
+      return respondAfterWrite(() => {
+        store.add(job)
+        return HttpResponse.json(job, { status: 201 })
+      })
     }),
 
     // 更新職缺：PUT /api/jobs/:id，整筆取代內容；識別碼與刊登時間沿用原本的值，成功回 200 與更新後的職缺
@@ -117,8 +132,10 @@ export function createHandlers(store: JobStore) {
       if (!draft.success) return invalidDraft()
       // 整筆取代：未勾選的僱用類型對應的薪資不會從舊資料殘留
       const job: Job = { id: existing.id, ...draft.data, postedAt: existing.postedAt }
-      store.replace(job)
-      return HttpResponse.json(job)
+      return respondAfterWrite(() => {
+        store.replace(job)
+        return HttpResponse.json(job)
+      })
     }),
 
     // 刪除職缺：DELETE /api/jobs/:id，成功回 204
@@ -126,8 +143,10 @@ export function createHandlers(store: JobStore) {
       const failure = await simulateFailure('write')
       if (failure) return failure
 
-      if (!store.remove(params.id)) return notFound()
-      return new HttpResponse(null, { status: 204 })
+      return respondAfterWrite(() => {
+        if (!store.remove(params.id)) return notFound()
+        return new HttpResponse(null, { status: 204 })
+      })
     }),
 
     // 重設資料：POST /api/jobs/reset，把職缺還原成初始資料，成功回 204
@@ -135,8 +154,10 @@ export function createHandlers(store: JobStore) {
       const failure = await simulateFailure('write')
       if (failure) return failure
 
-      store.replaceAll(createSeedJobs())
-      return new HttpResponse(null, { status: 204 })
+      return respondAfterWrite(() => {
+        store.replaceAll(createSeedJobs())
+        return new HttpResponse(null, { status: 204 })
+      })
     }),
   ]
 }

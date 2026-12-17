@@ -54,6 +54,17 @@ export interface Job {
 /** 職缺中由刊登者填寫的部分；識別碼與刊登時間由 API 產生 */
 export type JobDraft = Omit<Job, 'id' | 'postedAt'>
 
+/** 刊登者填寫的文字欄位 */
+export type JobTextField = 'title' | 'companyName' | 'address' | 'description'
+
+/** 各文字欄位的字數上限：職缺內容不可無限制地增長 */
+export const JOB_TEXT_MAX_LENGTH: Readonly<Record<JobTextField, number>> = {
+  title: 100,
+  companyName: 100,
+  address: 200,
+  description: 5000,
+}
+
 /** 薪資區間不合規則的原因 */
 export type SalaryRangeViolation = 'minNotPositiveInteger' | 'maxNotPositiveInteger' | 'minAboveMax'
 

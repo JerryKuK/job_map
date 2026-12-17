@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { givenStorageFull } from '../../test/browser-storage'
 import { missingApiKeyAddressSearch, TAIPEI_STATION_ADDRESS } from '../../test/fake-address-search'
 import { dragFakePinTo } from '../../test/fake-map-actions'
 import { expectFocusTrappedIn } from '../../test/focus'
@@ -258,6 +259,35 @@ describe('新增職缺的驗證', () => {
     expect(within(form).queryByRole('region', { name: '假選位置地圖' })).not.toBeInTheDocument()
   })
 
+  it('文字欄位超過字數上限時不可送出並顯示提示，刪到上限內即可送出', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([])
+    renderApp()
+
+    const form = await openCreateForm(user)
+    await fillValidPartTimeJob(user, form)
+    const title = within(form).getByRole('textbox', { name: '職稱' })
+    await user.clear(title)
+    await user.click(title)
+    await user.paste('字'.repeat(101))
+    const description = within(form).getByRole('textbox', { name: '描述' })
+    await user.clear(description)
+    await user.click(description)
+    await user.paste('字'.repeat(5001))
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+
+    expect(title).toHaveAccessibleDescription('職稱最多 100 個字')
+    expect(description).toHaveAccessibleDescription('描述最多 5000 個字')
+    expect(screen.getByRole('dialog', { name: '新增職缺' })).toBeInTheDocument()
+
+    await user.type(title, '{Backspace}')
+    await user.type(description, '{Backspace}')
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await listedTitles()).toEqual(['字'.repeat(100)])
+  })
+
   it('修正錯誤後提示隨即消失', async () => {
     const user = userEvent.setup()
     renderApp()
@@ -424,6 +454,29 @@ describe('新增失敗', () => {
     expect(within(form).getByRole('textbox', { name: '時薪最高' })).toHaveValue('230')
 
     givenWriteFailure('normal')
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await listedTitles()).toEqual(['咖啡師'])
+  })
+
+  it('瀏覽器儲存空間已滿而存不進去時顯示錯誤且表單保留，空間恢復後可直接重試', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([])
+    renderApp()
+
+    const form = await openCreateForm(user)
+    await fillValidPartTimeJob(user, form)
+    const restoreStorage = givenStorageFull()
+    try {
+      await user.click(within(form).getByRole('button', { name: '新增' }))
+
+      expect(await within(form).findByRole('alert')).toHaveTextContent('伺服器發生錯誤，請稍後再試')
+      expect(within(form).getByRole('textbox', { name: '職稱' })).toHaveValue('咖啡師')
+    } finally {
+      restoreStorage()
+    }
+
     await user.click(within(form).getByRole('button', { name: '新增' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

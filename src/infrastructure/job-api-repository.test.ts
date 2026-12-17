@@ -1,8 +1,9 @@
 import { http, HttpResponse } from 'msw/http'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { JobNotFoundError } from '../application/errors'
 import { DEFAULT_LOCATION } from '../domain/coordinates'
 import type { JobDraft } from '../domain/job'
+import { givenStorageFull } from '../test/browser-storage'
 import { makeJob, northOfDefaultLocation } from '../test/job-fixtures'
 import { createHttpClient } from './http-client'
 import { createApiJobRepository } from './job-api-repository'
@@ -150,6 +151,25 @@ describe('經由模擬 API 新增職缺', () => {
       repository.create({ ...draft, employmentTypes: ['fullTime'] }),
     ).rejects.toMatchObject({ cause: { response: { status: 400 } } })
   })
+
+  it.each([
+    ['職稱', 'title', 100],
+    ['公司名稱', 'companyName', 100],
+    ['地址', 'address', 200],
+    ['描述', 'description', 5000],
+  ] as const)(
+    '%s超過字數上限時，模擬 API 拒絕新增；剛好等於上限則接受',
+    async (_, field, limit) => {
+      await expect(
+        repository.create({ ...draft, [field]: '字'.repeat(limit + 1) }),
+      ).rejects.toMatchObject({ cause: { response: { status: 400 } } })
+      expect(jobStore.getAll()).toEqual([])
+
+      await expect(
+        repository.create({ ...draft, [field]: '字'.repeat(limit) }),
+      ).resolves.toMatchObject({ [field]: '字'.repeat(limit) })
+    },
+  )
 })
 
 describe('經由模擬 API 更新職缺', () => {
@@ -219,6 +239,13 @@ describe('經由模擬 API 更新職缺', () => {
     ).rejects.toMatchObject({ cause: { response: { status: 400 } } })
     expect(jobStore.findById('job-1')).toEqual(original)
   })
+
+  it('職稱超過字數上限時，模擬 API 拒絕更新且原資料不變', async () => {
+    await expect(
+      repository.update('job-1', { ...draft, title: '字'.repeat(101) }),
+    ).rejects.toMatchObject({ cause: { response: { status: 400 } } })
+    expect(jobStore.findById('job-1')).toEqual(original)
+  })
 })
 
 describe('職缺回應中僱用類型與薪資的規則', () => {
@@ -253,5 +280,46 @@ describe('職缺回應中僱用類型與薪資的規則', () => {
     givenJobResponse({ ...valid, ...overrides })
 
     await expect(repository.getById('x')).rejects.toThrow(/格式/)
+  })
+})
+
+describe('瀏覽器儲存空間已滿而存不進去時', () => {
+  const original = makeJob({ id: 'job-1', title: '店員', location: northOfDefaultLocation(1) })
+  const insufficientStorage = { cause: { response: { status: 507 } } }
+
+  let restoreStorage: () => void
+
+  beforeEach(() => {
+    jobStore.replaceAll([original])
+    restoreStorage = givenStorageFull()
+  })
+
+  afterEach(() => restoreStorage())
+
+  it('更新、刪除、重設資料都回報失敗，原本的職缺不變', async () => {
+    await expect(
+      repository.update('job-1', { ...original, title: '資深店員' }),
+    ).rejects.toMatchObject(insufficientStorage)
+    await expect(repository.delete('job-1')).rejects.toMatchObject(insufficientStorage)
+    await expect(repository.resetAll()).rejects.toMatchObject(insufficientStorage)
+
+    expect(jobStore.getAll()).toEqual([original])
+  })
+
+  it('讀取不受影響', async () => {
+    await expect(repository.getById('job-1')).resolves.toEqual(original)
+  })
+
+  it('還沒有保存過職缺時，查詢照樣回傳初始職缺，即使寫不回儲存空間', async () => {
+    localStorage.clear()
+
+    const result = await repository.search({
+      center: DEFAULT_LOCATION,
+      radiusKm: 30,
+      employmentFilter: 'all',
+    })
+
+    expect(result.counts.all).toBeGreaterThan(0)
+    expect(localStorage.getItem('jobmap.jobs')).toBeNull()
   })
 })

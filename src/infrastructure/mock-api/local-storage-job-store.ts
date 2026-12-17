@@ -3,7 +3,7 @@
 import * as z from 'zod'
 import type { Job } from '../../domain/job'
 import { jobSchema } from '../job-api-schema'
-import type { JobStore } from './job-store'
+import { JobStoreWriteError, type JobStore } from './job-store'
 
 export const JOBS_STORAGE_KEY = 'jobmap.jobs'
 
@@ -17,11 +17,12 @@ export function createLocalStorageJobStore(
   createInitialJobs: () => readonly Job[],
   storage: Storage = window.localStorage,
 ): JobStore {
+  /** 存不進去（儲存空間已滿或被停用）時拋出 JobStoreWriteError，讓 API 回報失敗而不是假裝成功 */
   function save(jobs: readonly Job[]) {
     try {
       storage.setItem(JOBS_STORAGE_KEY, JSON.stringify(jobs))
-    } catch {
-      // 儲存空間已滿或被停用時只是不保存，不影響這次請求的回應
+    } catch (cause) {
+      throw new JobStoreWriteError({ cause })
     }
   }
 
@@ -37,7 +38,11 @@ export function createLocalStorageJobStore(
       // JSON 損壞或無法存取儲存空間：當作沒有保存值
     }
     const initialJobs = createInitialJobs()
-    save(initialJobs)
+    try {
+      save(initialJobs)
+    } catch {
+      // 讀取不因寫不回初始資料而失敗：這次照樣回傳初始資料，下次讀取再試
+    }
     return initialJobs
   }
 
