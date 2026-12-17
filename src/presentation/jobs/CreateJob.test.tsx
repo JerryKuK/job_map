@@ -1,9 +1,14 @@
 import { listedTitles, fakeMap, savedJobNotice } from '../../test/screen'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { givenStorageFull } from '../../test/browser-storage'
-import { missingApiKeyAddressSearch, TAIPEI_STATION_ADDRESS } from '../../test/fake-address-search'
+import {
+  fakeAddressSearch,
+  missingApiKeyAddressSearch,
+  slowAddressAt,
+  TAIPEI_STATION_ADDRESS,
+} from '../../test/fake-address-search'
 import { dragFakePinTo } from '../../test/fake-map-actions'
 import { expectFocusTrappedIn } from '../../test/focus'
 import { makeJob, northOfDefaultLocation } from '../../test/job-fixtures'
@@ -18,9 +23,11 @@ async function openCreateForm(user: UserEvent) {
   return screen.getByRole('dialog', { name: '新增職缺' })
 }
 
+const addressBox = (form: HTMLElement) => within(form).getByRole('combobox', { name: '地址' })
+
 /** 以地址搜尋框選取地址 */
 async function selectAddress(user: UserEvent, form: HTMLElement, typed: string) {
-  await user.type(within(form).getByRole('combobox', { name: '地址' }), typed)
+  await user.type(addressBox(form), typed)
   await user.click(await within(form).findByRole('option', { name: new RegExp(typed) }))
 }
 
@@ -116,7 +123,7 @@ describe('新增職缺', () => {
     expect(within(map).getByRole('button', { name: '標記 咖啡師（兩者皆是）' })).toBeInTheDocument()
   })
 
-  it('選取地址後帶入座標，拖動圖釘可微調位置', async () => {
+  it('選取地址後帶入座標；拖動圖釘微調位置後，地址換成圖釘新位置的地址', async () => {
     const user = userEvent.setup()
     givenMockJobs([])
     renderApp()
@@ -125,10 +132,12 @@ describe('新增職缺', () => {
     await fillValidPartTimeJob(user, form)
     const picker = within(form).getByRole('region', { name: '假選位置地圖' })
     expect(picker).toHaveTextContent('圖釘位置 25.0478,121.5170')
+    expect(addressBox(form)).toHaveValue(TAIPEI_STATION_ADDRESS.address)
 
     await dragFakePinTo(user, northOfDefaultLocation(1))
 
     expect(picker).toHaveTextContent('圖釘位置 25.0568,121.5170')
+    await waitFor(() => expect(addressBox(form)).toHaveValue('假地址 25.0568,121.5170'))
   })
 
   it('取消後不新增職缺', async () => {
@@ -142,6 +151,104 @@ describe('新增職缺', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(await listedTitles()).toEqual(['既有職缺'])
+  })
+})
+
+describe('拖動圖釘後反查地址', () => {
+  async function formWithStationSelected(addressAt: () => Promise<string>) {
+    const user = userEvent.setup()
+    givenMockJobs([])
+    renderApp({ addressSearch: fakeAddressSearch([TAIPEI_STATION_ADDRESS], { addressAt }) })
+    const form = await openCreateForm(user)
+    await fillValidPartTimeJob(user, form)
+    return { user, form, picker: within(form).getByRole('region', { name: '假選位置地圖' }) }
+  }
+
+  it('反查不到地址時，圖釘彈回拖之前的位置，地址不變並顯示錯誤，仍可存檔', async () => {
+    const { user, form, picker } = await formWithStationSelected(() =>
+      Promise.reject(new Error('這個位置沒有地址')),
+    )
+
+    await dragFakePinTo(user, northOfDefaultLocation(1))
+
+    expect(await within(form).findByRole('alert')).toHaveTextContent(
+      '無法取得這個位置的地址，請再試一次',
+    )
+    expect(picker).toHaveTextContent('圖釘位置 25.0478,121.5170')
+    expect(addressBox(form)).toHaveValue(TAIPEI_STATION_ADDRESS.address)
+
+    await user.click(within(form).getByRole('button', { name: '新增' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const list = await screen.findByRole('list', { name: '職缺清單' })
+    await user.click(within(list).getByRole('button', { name: /咖啡師/ }))
+    const detail = await screen.findByRole('dialog', { name: '咖啡師' })
+    expect(within(detail).getByText(TAIPEI_STATION_ADDRESS.address)).toBeInTheDocument()
+    expect(fakeMap()).toHaveTextContent('25.0478,121.5170')
+  })
+
+  it('失敗後再拖一次成功，錯誤消失', async () => {
+    let fails = true
+    const { user, form } = await formWithStationSelected(async () => {
+      if (fails) throw new Error('假的反查失敗')
+      return '新的地址'
+    })
+    await dragFakePinTo(user, northOfDefaultLocation(1))
+    await within(form).findByRole('alert')
+
+    fails = false
+    await dragFakePinTo(user, northOfDefaultLocation(1))
+
+    await waitFor(() => expect(addressBox(form)).toHaveValue('新的地址'))
+    expect(within(form).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('反查還沒回來時不能存檔，地址框標示為忙碌中；回來後恢復', async () => {
+    const slow = slowAddressAt()
+    const { user, form, picker } = await formWithStationSelected(slow.addressAt)
+
+    await dragFakePinTo(user, northOfDefaultLocation(1))
+
+    expect(within(form).getByRole('button', { name: '新增' })).toBeDisabled()
+    expect(addressBox(form)).toHaveAttribute('aria-busy', 'true')
+    expect(within(form).getByRole('status')).toHaveTextContent('正在取得圖釘位置的地址')
+    expect(picker).toHaveTextContent('圖釘位置 25.0568,121.5170')
+
+    await act(async () => slow.lookups[0].resolve('新的地址'))
+
+    expect(addressBox(form)).toHaveValue('新的地址')
+    expect(addressBox(form)).toHaveAttribute('aria-busy', 'false')
+    expect(within(form).queryByRole('status')).not.toBeInTheDocument()
+    expect(within(form).getByRole('button', { name: '新增' })).toBeEnabled()
+  })
+
+  it('連續拖動時只採用最後一次的結果，較早的結果晚到也不會蓋掉', async () => {
+    const slow = slowAddressAt()
+    const { user, form, picker } = await formWithStationSelected(slow.addressAt)
+    await dragFakePinTo(user, northOfDefaultLocation(1))
+    await dragFakePinTo(user, northOfDefaultLocation(2))
+
+    await act(async () => slow.lookups[1].resolve('第二次的地址'))
+    await act(async () => slow.lookups[0].resolve('第一次的地址'))
+
+    expect(addressBox(form)).toHaveValue('第二次的地址')
+    expect(picker).toHaveTextContent('圖釘位置 25.0658,121.5170')
+  })
+
+  it('反查還沒回來就重新選取地址，晚到的反查結果不會蓋掉重新選的地址', async () => {
+    const slow = slowAddressAt()
+    const { user, form } = await formWithStationSelected(slow.addressAt)
+    await dragFakePinTo(user, northOfDefaultLocation(1))
+
+    await user.clear(addressBox(form))
+    await selectAddress(user, form, '台北車站')
+    await act(async () => slow.lookups[0].resolve('晚到的地址'))
+
+    expect(addressBox(form)).toHaveValue(TAIPEI_STATION_ADDRESS.address)
+    // 修改地址文字時小地圖會先收起，重新選取後是新的一張
+    expect(within(form).getByRole('region', { name: '假選位置地圖' })).toHaveTextContent(
+      '圖釘位置 25.0478,121.5170',
+    )
+    expect(within(form).getByRole('button', { name: '新增' })).toBeEnabled()
   })
 })
 

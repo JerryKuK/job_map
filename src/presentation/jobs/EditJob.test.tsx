@@ -3,7 +3,6 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { storedJob } from '../../test/browser-storage'
-import { TAIPEI_STATION_ADDRESS } from '../../test/fake-address-search'
 import { dragFakeMapTo, dragFakePinTo } from '../../test/fake-map-actions'
 import { makeJob, northOfDefaultLocation } from '../../test/job-fixtures'
 import {
@@ -123,7 +122,7 @@ describe('編輯職缺', () => {
     expect(within(again).getByRole('textbox', { name: '時薪最低' })).toHaveValue('')
   })
 
-  it('可重新選取地址並拖動圖釘更正地點', async () => {
+  it('可重新選取地址並拖動圖釘更正地點，存檔的地址與座標都是圖釘的新位置', async () => {
     const user = userEvent.setup()
     givenMockJobs([storeManager])
     renderApp()
@@ -137,11 +136,19 @@ describe('編輯職缺', () => {
       '圖釘位置 25.0478,121.5170',
     )
     await dragFakePinTo(user, northOfDefaultLocation(2))
+    await waitFor(() =>
+      expect(within(form).getByRole('combobox', { name: '地址' })).toHaveValue(
+        '假地址 25.0658,121.5170',
+      ),
+    )
     await user.click(within(form).getByRole('button', { name: '儲存' }))
 
     const detail = await screen.findByRole('dialog', { name: '門市店長' })
-    expect(await within(detail).findByText(TAIPEI_STATION_ADDRESS.address)).toBeInTheDocument()
-    expect(storedJob('b')?.location).toEqual(northOfDefaultLocation(2))
+    expect(await within(detail).findByText('假地址 25.0658,121.5170')).toBeInTheDocument()
+    expect(storedJob('b')).toMatchObject({
+      address: '假地址 25.0658,121.5170',
+      location: northOfDefaultLocation(2),
+    })
   })
 
   it('取消編輯回到詳情，內容不變', async () => {

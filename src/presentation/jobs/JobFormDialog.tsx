@@ -13,6 +13,7 @@ import {
   type JobFormField,
   type JobFormValues,
 } from './job-form'
+import { usePinAddressLookup } from './use-pin-address-lookup'
 
 /** 新增或編輯；決定標題與送出按鈕的文字 */
 export type JobFormMode = 'create' | 'edit'
@@ -66,7 +67,7 @@ export function JobFormDialog({
   submitError,
   onClose,
 }: JobFormDialogProps) {
-  const { LocationPicker } = useBrowserServices()
+  const { LocationPicker, addressSearch } = useBrowserServices()
   const id = useId()
   const headingId = `${id}-heading`
   const fieldId = (field: JobFormField) => `${id}-field-${field}`
@@ -83,10 +84,14 @@ export function JobFormDialog({
   const update = (patch: Partial<JobFormValues>) =>
     setValues((current) => ({ ...current, ...patch }))
 
+  // 拖動圖釘後反查地址；成功才連同座標一起寫進表單
+  const pinAddress = usePinAddressLookup(addressSearch, update)
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     setShowErrors(true)
-    if (validation.success && !submitting) onSubmit(validation.draft)
+    // 圖釘反查還沒回來時不送出：此時表單裡還是拖之前的地址與座標
+    if (validation.success && !submitting && !pinAddress.pendingLocation) onSubmit(validation.draft)
   }
 
   /** 文字欄位的共用屬性：標示錯誤並以 aria-describedby 指向錯誤訊息 */
@@ -197,12 +202,20 @@ export function JobFormDialog({
 
           <div>
             <AddressSearchBox
+              key={pinAddress.foundCount}
               label="地址"
               placeholder="輸入地址並從建議中選取"
               defaultValue={values.address}
-              onSelect={({ address, location }) => update({ address, location })}
+              busy={pinAddress.pendingLocation !== null}
+              onSelect={({ address, location }) => {
+                pinAddress.cancel()
+                update({ address, location })
+              }}
               // 選取後又改了文字：先前選的地址與座標失效，需重新選取
-              onTextChange={() => update({ address: '', location: null })}
+              onTextChange={() => {
+                pinAddress.cancel()
+                update({ address: '', location: null })
+              }}
               invalid={Boolean(errors.address)}
               describedBy={errors.address ? errorId('address') : undefined}
               missingApiKeyMessage="未設定 Google Maps 金鑰，無法搜尋地址，因此無法新增或更改職缺地點。"
@@ -210,13 +223,26 @@ export function JobFormDialog({
             <FieldError id={errorId('address')} message={errors.address} />
             {values.location && (
               <div className="mt-2">
-                <p className="mb-1 text-xs text-slate-500">可拖動圖釘微調職缺位置</p>
+                <p className="mb-1 text-xs text-slate-500">
+                  可拖動圖釘微調職缺位置，地址會換成圖釘所在位置的地址
+                </p>
                 <div className="h-56 overflow-hidden rounded-lg border border-slate-200">
                   <LocationPicker
-                    location={values.location}
-                    onLocationChange={(location) => update({ location })}
+                    // 反查期間圖釘先留在拖到的位置；失敗時換回原本的座標，圖釘跟著彈回
+                    location={pinAddress.pendingLocation ?? values.location}
+                    onLocationChange={pinAddress.pinDraggedTo}
                   />
                 </div>
+                {pinAddress.pendingLocation && (
+                  <p role="status" className="mt-1 text-xs text-slate-500">
+                    正在取得圖釘位置的地址…
+                  </p>
+                )}
+                {pinAddress.failed && (
+                  <p role="alert" className="mt-1 text-xs text-red-700">
+                    無法取得這個位置的地址，請再試一次
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -252,7 +278,7 @@ export function JobFormDialog({
           </button>
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || pinAddress.pendingLocation !== null}
             className="rounded-md bg-emerald-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
           >
             {submitting ? text.submitting : text.submit}

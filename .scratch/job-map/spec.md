@@ -78,7 +78,7 @@ Status: ready-for-agent
 45. 作為刊登者，我想在兩者皆勾選時兩組薪資都要填，以便兩種僱用類型都有薪資資訊。
 46. 作為刊登者，我想在薪資最低高於最高、或不是正整數時被擋下並看到提示，以便不會存出錯誤的薪資。
 47. 作為刊登者，我想用地址搜尋框選取職缺地址並自動帶入座標，以便不必自己查經緯度。
-48. 作為刊登者，我想在地圖上拖動圖釘微調職缺位置，以便精確標出地點。
+48. 作為刊登者，我想在地圖上拖動圖釘微調職缺位置，以便精確標出地點；拖完後地址框換成圖釘新位置的地址，讓地址與座標一致。
 49. 作為刊登者，我想在必填欄位未填時看到各欄位的錯誤提示，以便知道要補什麼。
 50. 作為刊登者，我想在存檔成功後看到清單與地圖更新，以便確認新職缺已出現。
 51. 作為刊登者，我想在新職缺不在目前搜尋範圍內時看到「已新增，但不在目前搜尋範圍內」的提示，以便不會以為沒存成功。
@@ -135,7 +135,7 @@ Status: ready-for-agent
 
 - 以 React 與 TypeScript 開發，建置工具為 Vite，套件管理為 pnpm，樣式為 Tailwind CSS，靜態檢查與排版為 ESLint 與 Prettier。
 - HTTP 請求用 Axios，逾時設為 8 秒；API 資料的快取與狀態用 TanStack Query；回傳格式與表單驗證用 Zod；API 以 MSW 模擬。
-- 地圖用 Google Maps JavaScript API，React 整合採 Google 官方維護的 React 套件；地址搜尋用 Places Autocomplete；不使用 Geocoding API。
+- 地圖用 Google Maps JavaScript API，React 整合採 Google 官方維護的 React 套件；地址搜尋用 Places Autocomplete；Geocoding API 只用在一處：職缺表單拖動圖釘後，以座標反查地址填回地址框（使用者於 2026-12-17 決定，推翻原本「不使用 Geocoding API」）。
 - MSW 用 v3。因 v3 的 Vite 外掛不在正式打包中模擬，改為把 service worker 檔產生在公開資料夾並進版控，由程式入口自行啟動；未處理的請求（如 Google 地圖）一律放行。
 - TanStack Query 全域關閉自動重試：失敗時直接呈現錯誤畫面，由使用者按「重試」。否則逾時會在重試 3 次後才出現，遠超過 8 秒。
 - 區分失敗種類時，先看錯誤代碼是否為逾時，其次看是否有伺服器回應（伺服器錯誤），其餘視為斷線；格式錯誤由 Zod 驗證失敗判定。
@@ -221,7 +221,7 @@ Status: ready-for-agent
 - 關鍵字搜尋、薪資或其他條件的篩選、清單分頁。
 - 正職與打工以外的僱用類型（實習、約聘等）。
 - 薪資面議、法定基本工資檢查。
-- Geocoding API、路線規劃、通勤時間估算。
+- 路線規劃、通勤時間估算；Geocoding API 除了職缺表單拖動圖釘後反查地址之外的用途（主地圖不反查地址）。
 - 多語系。
 - 可重跑的端對端測試套件。
 - 測試面板的權限控管或隱藏機制。
@@ -229,6 +229,6 @@ Status: ready-for-agent
 ## Further Notes
 
 - Google Maps 的瀏覽器金鑰會出現在前端打包結果中，防護應靠 Google Cloud 的網址限制；提交前掃描的作用是避免金鑰進入版本歷史。
-- 金鑰需同時開啟 Maps JavaScript API 與 Places API，後者另外計費。
+- 金鑰需同時開啟 Maps JavaScript API、Places API 與 Geocoding API，後兩者另外計費；表單每拖動一次圖釘算一次反查。
 - 模擬 API 寫入 localStorage 是刻意的設計，原因見 ADR 0001。
 - 逾時固定為 8 秒，手動測試逾時時需實際等待，不另外為測試縮短。

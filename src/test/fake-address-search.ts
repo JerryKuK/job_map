@@ -19,12 +19,29 @@ interface FakeAddressSearchOptions {
   readonly suggestFails?: boolean
   /** 選取建議、取得座標時失敗 */
   readonly resolveFails?: boolean
+  /**
+   * 以座標反查地址的行為；未指定時，座標與清單中某個地址相同就回傳該地址，
+   * 其餘回傳「假地址 緯度,經度」
+   */
+  readonly addressAt?: (location: Coordinates) => Promise<string>
+}
+
+/** 以座標反查地址要等測試呼叫 resolve 或 reject 才回來；lookups 依反查的先後順序排列 */
+export function slowAddressAt() {
+  const lookups: { resolve: (address: string) => void; reject: () => void }[] = []
+  return {
+    lookups,
+    addressAt: () =>
+      new Promise<string>((resolve, reject) => {
+        lookups.push({ resolve, reject: () => reject(new Error('假的反查失敗')) })
+      }),
+  }
 }
 
 /** 建議文字包含輸入內容（忽略空白）的地址都列為建議 */
 export function fakeAddressSearch(
   addresses: readonly FakeAddress[],
-  { suggestFails = false, resolveFails = false }: FakeAddressSearchOptions = {},
+  { suggestFails = false, resolveFails = false, addressAt }: FakeAddressSearchOptions = {},
 ): AddressSearchService {
   const normalize = (text: string) => text.replace(/\s/g, '')
   return {
@@ -41,6 +58,17 @@ export function fakeAddressSearch(
       if (!entry) throw new Error(`沒有這個建議：${suggestion.id}`)
       return { address: entry.address, location: entry.location }
     },
+    addressAt:
+      addressAt ??
+      (async (location) => {
+        const entry = addresses.find(
+          (candidate) =>
+            candidate.location.lat === location.lat && candidate.location.lng === location.lng,
+        )
+        return entry
+          ? entry.address
+          : `假地址 ${location.lat.toFixed(4)},${location.lng.toFixed(4)}`
+      }),
   }
 }
 
@@ -50,6 +78,7 @@ export function missingApiKeyAddressSearch(): AddressSearchService {
     availability: 'missingApiKey',
     suggest: () => Promise.reject(new Error('尚未設定 Google Maps 金鑰')),
     resolve: () => Promise.reject(new Error('尚未設定 Google Maps 金鑰')),
+    addressAt: () => Promise.reject(new Error('尚未設定 Google Maps 金鑰')),
   }
 }
 
