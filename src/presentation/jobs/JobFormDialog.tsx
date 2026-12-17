@@ -73,6 +73,7 @@ export function JobFormDialog({
   const errorId = (field: JobFormField) => `${id}-field-${field}-error`
   const text = MODE_TEXT[mode]
   const dialogRef = useRef<HTMLDivElement>(null)
+  // 刻意不接 Esc 關閉：避免誤觸丟掉已輸入的內容，只能按「取消」離開
   useFocusTrap(dialogRef)
 
   const [values, setValues] = useState<JobFormValues>(() =>

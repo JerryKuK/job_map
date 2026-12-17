@@ -1,9 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { storedJob } from '../../test/browser-storage'
 import { TAIPEI_STATION_ADDRESS } from '../../test/fake-address-search'
-import { dragFakePinTo } from '../../test/fake-map-actions'
+import { dragFakeMapTo, dragFakePinTo } from '../../test/fake-map-actions'
 import { makeJob, northOfDefaultLocation } from '../../test/job-fixtures'
 import { givenMockJobs, givenWriteFailure } from '../../test/mock-api'
 import { renderApp } from '../../test/render-app'
@@ -183,6 +183,49 @@ describe('編輯後不在搜尋範圍內或不符合目前分頁', () => {
     expect(map).toHaveTextContent('地圖查看 門市店長 25.1197,121.5170')
     expect(map).toHaveTextContent('搜尋範圍圓 圓心 25.0478,121.5170 半徑 5 公里')
     expect(screen.queryByText('已更新，但不在目前搜尋範圍內')).not.toBeInTheDocument()
+  })
+
+  /** 把「門市店長」編輯到搜尋範圍外，再按「前往查看」，回傳假地圖 */
+  async function viewJobMovedOutOfSearchArea(user: UserEvent) {
+    givenMockJobs([storeManager, nearby])
+    renderApp()
+    const form = await openEditForm(user, '門市店長')
+    await dragFakePinTo(user, northOfDefaultLocation(8))
+    await user.click(within(form).getByRole('button', { name: '儲存' }))
+    const message = await screen.findByText('已更新，但不在目前搜尋範圍內')
+    const notice = message.closest<HTMLElement>('[role="status"]')!
+    await user.click(within(notice).getByRole('button', { name: '前往查看' }))
+    const map = screen.getByRole('region', { name: '假地圖' })
+    expect(map).toHaveTextContent('地圖查看 門市店長')
+    return map
+  }
+
+  it('「前往查看」之後換了搜尋中心，地圖不再標示查看的位置', async () => {
+    const user = userEvent.setup()
+    const map = await viewJobMovedOutOfSearchArea(user)
+
+    await dragFakeMapTo(user, northOfDefaultLocation(1))
+    await user.click(screen.getByRole('button', { name: '搜尋此區域' }))
+
+    await waitFor(() => expect(map).not.toHaveTextContent('地圖查看'))
+  })
+
+  it('「前往查看」之後只調整搜尋範圍，地圖仍標示查看的位置；刪除該職缺後不再標示', async () => {
+    const user = userEvent.setup()
+    const map = await viewJobMovedOutOfSearchArea(user)
+
+    fireEvent.change(screen.getByRole('slider', { name: '搜尋範圍' }), { target: { value: '10' } })
+    await waitFor(async () => expect(await listedTitles()).toContain('門市店長'))
+    expect(map).toHaveTextContent('地圖查看 門市店長')
+
+    const list = screen.getByRole('list', { name: '職缺清單' })
+    await user.click(within(list).getByRole('button', { name: /門市店長/ }))
+    const detail = await screen.findByRole('dialog', { name: '門市店長' })
+    await user.click(within(detail).getByRole('button', { name: '刪除' }))
+    const confirm = screen.getByRole('alertdialog', { name: '確定要刪除這筆職缺？' })
+    await user.click(within(confirm).getByRole('button', { name: '確定刪除' }))
+
+    await waitFor(() => expect(map).not.toHaveTextContent('地圖查看'))
   })
 
   it('不符合目前分頁：關閉詳情並顯示提示，「前往查看」切到「全部」並選取該職缺', async () => {

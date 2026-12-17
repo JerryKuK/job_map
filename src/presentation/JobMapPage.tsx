@@ -22,6 +22,7 @@ import { SearchThisAreaButton } from './map/SearchThisAreaButton'
 import { DefaultLocationNotice } from './search/DefaultLocationNotice'
 import { SearchRadiusSlider } from './search/SearchRadiusSlider'
 import { searchCenterLabel } from './search/search-center-label'
+import type { SearchCenter } from '../application/search-center'
 import { useSearchCenter } from './search/use-search-center'
 import { useSearchPreferences } from './search/use-search-preferences'
 import { SimulatedFailureBanner } from './test-panel/SimulatedFailureBanner'
@@ -55,8 +56,14 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
   const [isCreatingJob, setIsCreatingJob] = useState(false)
   // 剛存檔但不在目前清單中（不在搜尋範圍內或不符合目前分頁）的職缺；有值時顯示提示與「前往查看」
   const [savedJob, setSavedJob] = useState<SavedJob | null>(null)
-  // 「前往查看」要地圖移過去的位置；不改變搜尋中心與搜尋範圍
-  const [mapFocus, setMapFocus] = useState<MapFocus | null>(null)
+  // 「前往查看」要地圖移過去的位置；不改變搜尋中心與搜尋範圍。
+  // 記下當時的搜尋中心：搜尋中心每次更換都是新物件，換了之後這個位置就不再標示
+  const [viewedJob, setViewedJob] = useState<{
+    readonly jobId: string
+    readonly focus: MapFocus
+    readonly searchCenter: SearchCenter | null
+  } | null>(null)
+  const mapFocus = viewedJob?.searchCenter === searchCenter ? viewedJob.focus : null
   const hiddenReasonOf = useSavedJobHiddenReason()
   const tabsId = useId()
 
@@ -84,7 +91,11 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
   function viewSavedJob({ job, reason }: SavedJob) {
     setSavedJob(null)
     if (reason === 'outOfSearchArea') {
-      setMapFocus({ location: job.location, label: job.title })
+      setViewedJob({
+        jobId: job.id,
+        focus: { location: job.location, label: job.title },
+        searchCenter,
+      })
       return
     }
     updatePreferences({ employmentFilter: 'all' })
@@ -147,10 +158,11 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
               selectedJob={selection}
               onSelectJob={selectJob}
               onJobUpdated={(job) => handleJobSaved(job, 'updated')}
-              // 刪除的職缺若是選取中的那筆，清掉選取，不留下指向已不存在職缺的狀態
-              onJobDeleted={(jobId) =>
+              // 刪除的職缺若是選取中或「前往查看」的那筆，一併清掉，不留下指向已不存在職缺的狀態
+              onJobDeleted={(jobId) => {
                 setSelection((current) => (current?.jobId === jobId ? null : current))
-              }
+                setViewedJob((current) => (current?.jobId === jobId ? null : current))
+              }}
             />
           </EmploymentTabPanel>
         </JobListPanel>
