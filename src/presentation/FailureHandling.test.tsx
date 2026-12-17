@@ -35,8 +35,9 @@ describe('讀取職缺失敗', () => {
     const user = userEvent.setup()
     givenOneJob()
     givenReadFailure(mode)
-    // 逾時固定 8 秒；測試注入較短的逾時，模擬 API 一樣永不回應
-    renderApp({ timeoutMs: 50 })
+    // 逾時固定 8 秒；只有逾時情境注入較短的逾時（模擬 API 一樣永不回應）。
+    // 其他情境不可縮短：機器忙碌時斷線或格式錯誤的回應可能晚於 50 毫秒，會被誤判成逾時。
+    renderApp(mode === 'timeout' ? { timeoutMs: 50 } : {})
 
     const error = await screen.findByRole('alert')
     expect(error).toHaveTextContent(message)
