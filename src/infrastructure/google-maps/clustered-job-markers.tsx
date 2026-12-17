@@ -1,8 +1,40 @@
-// 三色職缺標記與聚合（@googlemaps/markerclusterer，預設為帶數字的圓圈）
-import { MarkerClusterer, type Marker } from '@googlemaps/markerclusterer'
+// 三色職缺標記與聚合（@googlemaps/markerclusterer，聚合以帶數字的深灰圓圈呈現）
+import { MarkerClusterer, type Marker, type Renderer } from '@googlemaps/markerclusterer'
 import { AdvancedMarker, Pin, useMap } from '@vis.gl/react-google-maps'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { JobMarker } from '../../application/map-view'
+
+/**
+ * 聚合圓圈：深灰底、白色數字。預設的藍／紅配色容易和正職藍、打工橘的標記混淆，所以改成中性色。
+ * 數字越大圓圈越大。
+ */
+const clusterRenderer: Renderer = {
+  render: ({ count, position }) => {
+    const size = Math.min(56, 32 + Math.log10(count) * 14)
+    const element = document.createElement('div')
+    element.textContent = String(count)
+    element.setAttribute('aria-label', `${count} 筆職缺`)
+    Object.assign(element.style, {
+      width: `${size}px`,
+      height: `${size}px`,
+      borderRadius: '9999px',
+      background: 'rgba(30, 41, 59, 0.85)',
+      boxShadow: '0 0 0 4px rgba(30, 41, 59, 0.25)',
+      color: '#fff',
+      font: '600 13px system-ui, sans-serif',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      // 以圓心對準座標（AdvancedMarker 預設以底部中央對準）
+      transform: 'translateY(50%)',
+    })
+    return new google.maps.marker.AdvancedMarkerElement({
+      position,
+      content: element,
+      zIndex: 1000 + count,
+    })
+  },
+}
 
 interface ClusteredJobMarkersProps {
   readonly markers: readonly JobMarker[]
@@ -17,16 +49,24 @@ export function ClusteredJobMarkers({
 }: ClusteredJobMarkersProps) {
   const map = useMap()
   const [elements, setElements] = useState<Record<string, Marker>>({})
-  const clusterer = useMemo(() => (map ? new MarkerClusterer({ map }) : null), [map])
+  // 建立時先不給 map，改在 effect 中掛上、清除時拿下；若在建立時就給 map 而只在清除時移除，
+  // StrictMode 的模擬卸載會把它 setMap(null) 後不再加回，聚合就永遠不會出現
+  const clusterer = useMemo(
+    () => (map ? new MarkerClusterer({ renderer: clusterRenderer }) : null),
+    [map],
+  )
+
+  useEffect(() => {
+    if (!clusterer || !map) return
+    clusterer.setMap(map)
+    return () => clusterer.setMap(null)
+  }, [clusterer, map])
 
   useEffect(() => {
     if (!clusterer) return
-    clusterer.clearMarkers()
+    clusterer.clearMarkers(true)
     clusterer.addMarkers(Object.values(elements))
   }, [clusterer, elements])
-
-  // 卸載時把聚合從地圖移除
-  useEffect(() => () => clusterer?.setMap(null), [clusterer])
 
   // 收集每個標記的 DOM 實體交給聚合；必須是穩定的參考，否則每次 render 都會 setState 循環
   const setMarkerRef = useCallback((marker: Marker | null, id: string) => {

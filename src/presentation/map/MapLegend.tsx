@@ -14,6 +14,15 @@ export function MapLegend() {
           <span>{MARKER_KIND_LABELS[kind]}</span>
         </li>
       ))}
+      <li className="flex items-center gap-1.5">
+        <span
+          aria-hidden="true"
+          className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-slate-800 text-[9px] font-semibold text-white"
+        >
+          n
+        </span>
+        <span>標記過密時聚合，數字為職缺筆數</span>
+      </li>
     </ul>
   )
 }

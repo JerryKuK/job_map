@@ -28,13 +28,25 @@ export function SearchRadiusCircle({
   )
 }
 
-/** 搜尋中心改變時把地圖移過去 */
-export function CenterFollower({ center }: { center: Coordinates }) {
+/** 緯度 1 度的長度（公里，近似值） */
+const KM_PER_LAT_DEGREE = 111.32
+
+/**
+ * 搜尋中心或搜尋範圍改變時，讓地圖以搜尋中心為中心並縮放到剛好容納整個搜尋範圍圓。
+ * 外接矩形以搜尋中心為中心對稱，fitBounds 後地圖中心即為搜尋中心。
+ */
+export function SearchAreaFitter({ center, radiusKm }: { center: Coordinates; radiusKm: number }) {
   const map = useMap()
   const { lat, lng } = center
   useEffect(() => {
-    map?.panTo({ lat, lng })
-  }, [map, lat, lng])
+    if (!map) return
+    const latDelta = radiusKm / KM_PER_LAT_DEGREE
+    const lngDelta = radiusKm / (KM_PER_LAT_DEGREE * Math.cos((lat * Math.PI) / 180))
+    map.fitBounds(
+      { north: lat + latDelta, south: lat - latDelta, east: lng + lngDelta, west: lng - lngDelta },
+      0,
+    )
+  }, [map, lat, lng, radiusKm])
   return null
 }
 
