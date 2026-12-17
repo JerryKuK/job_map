@@ -11,6 +11,7 @@ import { failed, fakeGeolocation, located, slowGeolocation } from '../test/fake-
 import { dragFakeMapTo } from '../test/fake-map-actions'
 import { makeJob, northOf, northOfDefaultLocation, TAIPEI_101 } from '../test/job-fixtures'
 import { givenMockJobs } from '../test/mock-api'
+import type { AddressSearchService } from '../application/address-search'
 import { DEFAULT_LOCATION } from '../domain/coordinates'
 import { renderApp } from '../test/render-app'
 
@@ -301,5 +302,49 @@ describe('搜尋中心換成其他來源時，地址搜尋框清空', () => {
     await act(async () => geolocation.resolve(located(DEFAULT_LOCATION)))
 
     expect(addressBox()).toHaveValue('信義路')
+  })
+})
+
+describe('選取地址後座標還沒回來就換了搜尋中心', () => {
+  /** 選取建議後，座標要等測試呼叫 arrive 才回來 */
+  function slowResolve() {
+    let arrive = () => {}
+    const addressSearch: AddressSearchService = {
+      ...fakeAddressSearch([TAIPEI_101_ADDRESS]),
+      resolve: () =>
+        new Promise((resolve) => {
+          arrive = () =>
+            resolve({ address: TAIPEI_101_ADDRESS.address, location: TAIPEI_101_ADDRESS.location })
+        }),
+    }
+    return { addressSearch, arrive: () => arrive() }
+  }
+
+  it('按「搜尋此區域」後，晚到的座標不會把搜尋中心換成那個地址', async () => {
+    const slow = slowResolve()
+    const user = await startAtTaipeiStation({ addressSearch: slow.addressSearch })
+    await dragFakeMapTo(user, northOfDefaultLocation(1))
+    await selectAddress(user, '101', /台北 101/)
+
+    await user.click(screen.getByRole('button', { name: '搜尋此區域' }))
+    await act(async () => slow.arrive())
+
+    expect(addressBox()).toHaveValue('')
+    expect(
+      within(fakeMap()).getByText('搜尋範圍圓 圓心 25.0568,121.5170 半徑 5 公里'),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/地圖中心周邊 5 公里內的職缺/)).toBeInTheDocument()
+  })
+
+  it('按「回到我的位置」後，晚到的座標不會把搜尋中心換成那個地址', async () => {
+    const slow = slowResolve()
+    const user = await startAtTaipeiStation({ addressSearch: slow.addressSearch })
+    await selectAddress(user, '101', /台北 101/)
+
+    await user.click(screen.getByRole('button', { name: '回到我的位置' }))
+    await act(async () => slow.arrive())
+
+    expect(addressBox()).toHaveValue('')
+    expect(screen.getByText(/我的位置周邊 5 公里內的職缺/)).toBeInTheDocument()
   })
 })

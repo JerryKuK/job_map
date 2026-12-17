@@ -6,6 +6,7 @@ import { givenStorageFull } from '../../test/browser-storage'
 import {
   fakeAddressSearch,
   missingApiKeyAddressSearch,
+  slowAddressAt,
   TAIPEI_STATION_ADDRESS,
 } from '../../test/fake-address-search'
 import { dragFakePinTo } from '../../test/fake-map-actions'
@@ -26,7 +27,7 @@ const addressBox = (form: HTMLElement) => within(form).getByRole('combobox', { n
 
 /** 以地址搜尋框選取地址 */
 async function selectAddress(user: UserEvent, form: HTMLElement, typed: string) {
-  await user.type(within(form).getByRole('combobox', { name: '地址' }), typed)
+  await user.type(addressBox(form), typed)
   await user.click(await within(form).findByRole('option', { name: new RegExp(typed) }))
 }
 
@@ -154,18 +155,6 @@ describe('新增職缺', () => {
 })
 
 describe('拖動圖釘後反查地址', () => {
-  /** 反查要等測試呼叫 resolve 或 reject 才回來；依拖動的先後順序記錄 */
-  function slowAddressAt() {
-    const lookups: { resolve: (address: string) => void; reject: () => void }[] = []
-    return {
-      lookups,
-      addressAt: () =>
-        new Promise<string>((resolve, reject) => {
-          lookups.push({ resolve, reject: () => reject(new Error('假的反查失敗')) })
-        }),
-    }
-  }
-
   async function formWithStationSelected(addressAt: () => Promise<string>) {
     const user = userEvent.setup()
     givenMockJobs([])
@@ -221,12 +210,14 @@ describe('拖動圖釘後反查地址', () => {
 
     expect(within(form).getByRole('button', { name: '新增' })).toBeDisabled()
     expect(addressBox(form)).toHaveAttribute('aria-busy', 'true')
+    expect(within(form).getByRole('status')).toHaveTextContent('正在取得圖釘位置的地址')
     expect(picker).toHaveTextContent('圖釘位置 25.0568,121.5170')
 
     await act(async () => slow.lookups[0].resolve('新的地址'))
 
     expect(addressBox(form)).toHaveValue('新的地址')
     expect(addressBox(form)).toHaveAttribute('aria-busy', 'false')
+    expect(within(form).queryByRole('status')).not.toBeInTheDocument()
     expect(within(form).getByRole('button', { name: '新增' })).toBeEnabled()
   })
 
@@ -243,7 +234,7 @@ describe('拖動圖釘後反查地址', () => {
     expect(picker).toHaveTextContent('圖釘位置 25.0658,121.5170')
   })
 
-  it('反查還沒回來就重新選取地址，晚到的反查結果不會蓋掉選取的地址', async () => {
+  it('反查還沒回來就重新選取地址，晚到的反查結果不會蓋掉重新選的地址', async () => {
     const slow = slowAddressAt()
     const { user, form } = await formWithStationSelected(slow.addressAt)
     await dragFakePinTo(user, northOfDefaultLocation(1))

@@ -26,9 +26,17 @@ interface FakeAddressSearchOptions {
   readonly addressAt?: (location: Coordinates) => Promise<string>
 }
 
-/** 未指定反查行為時，清單以外的座標反查到的地址 */
-export const fakeAddressAt = (location: Coordinates) =>
-  `假地址 ${location.lat.toFixed(4)},${location.lng.toFixed(4)}`
+/** 以座標反查地址要等測試呼叫 resolve 或 reject 才回來；lookups 依反查的先後順序排列 */
+export function slowAddressAt() {
+  const lookups: { resolve: (address: string) => void; reject: () => void }[] = []
+  return {
+    lookups,
+    addressAt: () =>
+      new Promise<string>((resolve, reject) => {
+        lookups.push({ resolve, reject: () => reject(new Error('假的反查失敗')) })
+      }),
+  }
+}
 
 /** 建議文字包含輸入內容（忽略空白）的地址都列為建議 */
 export function fakeAddressSearch(
@@ -57,7 +65,9 @@ export function fakeAddressSearch(
           (candidate) =>
             candidate.location.lat === location.lat && candidate.location.lng === location.lng,
         )
-        return entry ? entry.address : fakeAddressAt(location)
+        return entry
+          ? entry.address
+          : `假地址 ${location.lat.toFixed(4)},${location.lng.toFixed(4)}`
       }),
   }
 }

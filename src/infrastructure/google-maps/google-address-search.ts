@@ -11,6 +11,9 @@ export interface GoogleAddressSearchConfig {
   readonly apiKey?: string
 }
 
+/** 地址一律以繁體中文、台灣的寫法回傳 */
+const LOCALE = { language: 'zh-TW', region: 'tw' }
+
 /** 只建議台灣境內的地點 */
 const REGION_CODES = ['tw']
 
@@ -69,8 +72,7 @@ export function createGoogleAddressSearch({
         input,
         sessionToken,
         includedRegionCodes: REGION_CODES,
-        language: 'zh-TW',
-        region: 'tw',
+        ...LOCALE,
       })
       predictions = new Map()
       return suggestions.flatMap(({ placePrediction }) => {
@@ -101,11 +103,7 @@ export function createGoogleAddressSearch({
       if (!loadGeocoding) throw new Error('尚未設定 Google Maps 金鑰')
       const { Geocoder } = await loadGeocoding()
       // 查無結果時 geocode 本身就會 reject
-      const { results } = await new Geocoder().geocode({
-        location,
-        language: 'zh-TW',
-        region: 'tw',
-      })
+      const { results } = await new Geocoder().geocode({ location, ...LOCALE })
       const result = results.find(({ types }) =>
         types.some((type) => ADDRESS_RESULT_TYPES.includes(type)),
       )

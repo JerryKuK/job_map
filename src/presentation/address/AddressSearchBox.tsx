@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useState, type KeyboardEvent } from 'react'
 import type { AddressSuggestion, ResolvedAddress } from '../../application/address-search'
 import { useBrowserServices } from '../browser-services'
+import { useLatestRequest } from '../shared/use-latest-request'
 
 /** 停止輸入多久後才查詢建議（毫秒），避免每打一個字就呼叫一次 API */
 const SUGGEST_DEBOUNCE_MS = 250
@@ -63,23 +64,23 @@ export function AddressSearchBox({
   const [activeIndex, setActiveIndex] = useState(-1)
   const [error, setError] = useState<string | null>(null)
   const [resolving, setResolving] = useState(false)
-  // 只採用最後一次請求的結果，較早送出、較晚回來的直接忽略
-  const latestRequest = useRef(0)
+  // 只採用最後一次請求的結果；框卸載（例如以 key 重建成空白）後，還沒回來的結果也不再生效
+  const requests = useLatestRequest()
 
   useEffect(() => {
     const input = query.trim()
     if (input === '') return
-    const request = ++latestRequest.current
+    const isLatest = requests.start()
     const timer = setTimeout(() => {
       addressSearch.suggest(input).then(
         (result) => {
-          if (request !== latestRequest.current) return
+          if (!isLatest()) return
           setSuggestions(result)
           setActiveIndex(-1)
           setOpen(true)
         },
         () => {
-          if (request !== latestRequest.current) return
+          if (!isLatest()) return
           setSuggestions([])
           setOpen(false)
           setError(SUGGEST_ERROR)
@@ -87,7 +88,7 @@ export function AddressSearchBox({
       )
     }, SUGGEST_DEBOUNCE_MS)
     return () => clearTimeout(timer)
-  }, [addressSearch, query])
+  }, [addressSearch, query, requests])
 
   const changeText = (value: string) => {
     setText(value)
@@ -95,27 +96,27 @@ export function AddressSearchBox({
     setError(null)
     onTextChange?.(value)
     if (value.trim() === '') {
-      latestRequest.current += 1
+      requests.cancel()
       setSuggestions([])
       setOpen(false)
     }
   }
 
   const select = (suggestion: AddressSuggestion) => {
-    const request = ++latestRequest.current
+    const isLatest = requests.start()
     setOpen(false)
     setResolving(true)
     setText(suggestion.text)
     addressSearch.resolve(suggestion).then(
       (resolved) => {
-        if (request !== latestRequest.current) return
+        if (!isLatest()) return
         setResolving(false)
         setText(resolved.address)
         setSuggestions([])
         onSelect(resolved)
       },
       () => {
-        if (request !== latestRequest.current) return
+        if (!isLatest()) return
         setResolving(false)
         setError(RESOLVE_ERROR)
       },
