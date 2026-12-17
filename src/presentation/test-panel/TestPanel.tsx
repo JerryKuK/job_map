@@ -1,4 +1,5 @@
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
+import { useEscapeKey } from '../shared/use-escape-key'
 import { FailureSettingsSection } from './FailureSettingsSection'
 import { ResetDataSection } from './ResetDataSection'
 
@@ -23,7 +24,7 @@ function GearIcon() {
 
 /**
  * 畫面角落的齒輪按鈕與測試面板，所有人都看得到。
- * 面板不遮住畫面（非強制回應），方便一邊調整設定一邊觀察結果；
+ * 面板不遮住畫面（非強制回應），方便一邊調整設定一邊觀察結果，所以不鎖定焦點；按 Esc 關閉。
  */
 export function TestPanel() {
   const [isOpen, setIsOpen] = useState(false)
@@ -36,14 +37,7 @@ export function TestPanel() {
     setIsConfirming(false)
   }
 
-  useEffect(() => {
-    if (!isOpen) return
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !isConfirming) setIsOpen(false)
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, isConfirming])
+  useEscapeKey(() => setIsOpen(false), isOpen && !isConfirming)
 
   return (
     // 手機版放地圖左上角（右上是縮放控制項、下方是底部清單面板），面板往下展開；

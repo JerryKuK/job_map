@@ -1,9 +1,11 @@
-import { useEffect, useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { JobNotFoundError } from '../../application/errors'
 import type { Job } from '../../domain/job'
 import { failureMessage } from '../errors/failure-message'
-import { ConfirmDialog } from './ConfirmDialog'
+import { ConfirmDialog } from '../shared/ConfirmDialog'
+import { useEscapeKey } from '../shared/use-escape-key'
+import { useFocusTrap } from '../shared/use-focus-trap'
 import { EditJobDialog } from './EditJobDialog'
 import {
   EMPLOYMENT_TYPE_BADGE_STYLES,
@@ -83,14 +85,10 @@ export function JobDetailDialog({
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
 
-  // 按 Esc 關閉；確認框或編輯表單開著時不關閉詳情
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !isConfirmingDelete && !isEditing) onClose()
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [onClose, isConfirmingDelete, isEditing])
+  const dialogRef = useRef<HTMLDivElement>(null)
+  // 按 Esc 關閉、焦點鎖在詳情內；確認框或編輯表單開著時交給它們處理
+  useEscapeKey(onClose, !isConfirmingDelete && !isEditing)
+  useFocusTrap(dialogRef, !isConfirmingDelete && !isEditing)
 
   function handleConfirmDelete() {
     setIsConfirmingDelete(false)
@@ -115,6 +113,7 @@ export function JobDetailDialog({
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

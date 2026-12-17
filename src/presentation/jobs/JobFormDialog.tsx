@@ -1,8 +1,9 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { JobDraft } from '../../domain/job'
 import { AddressSearchBox } from '../address/AddressSearchBox'
 import { useBrowserServices } from '../browser-services'
+import { useFocusTrap } from '../shared/use-focus-trap'
 import {
   EMPTY_JOB_FORM_VALUES,
   jobFormValuesFrom,
@@ -51,7 +52,7 @@ function FieldError({ id, message }: { id: string; message: string | undefined }
 
 /**
  * 職缺表單（新增、編輯共用）：桌面版為置中的彈出視窗，手機版為全螢幕頁。
- * 第一次按送出後才顯示欄位錯誤，之後隨輸入即時更新。
+ * 第一次按送出後才顯示欄位錯誤，之後隨輸入即時更新。焦點鎖在表單內。
  * 以 portal 渲染在 body 底下，不受清單面板等層疊環境限制。
  */
 export function JobFormDialog({
@@ -68,6 +69,8 @@ export function JobFormDialog({
   const fieldId = (field: JobFormField) => `${id}-field-${field}`
   const errorId = (field: JobFormField) => `${id}-field-${field}-error`
   const text = MODE_TEXT[mode]
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useFocusTrap(dialogRef)
 
   const [values, setValues] = useState<JobFormValues>(() =>
     initialJob ? jobFormValuesFrom(initialJob) : EMPTY_JOB_FORM_VALUES,
@@ -147,6 +150,7 @@ export function JobFormDialog({
   return createPortal(
     <div className="fixed inset-0 z-50 flex bg-white md:items-center md:justify-center md:bg-slate-900/40 md:p-4">
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={headingId}

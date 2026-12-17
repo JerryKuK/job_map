@@ -10,10 +10,28 @@ export interface SalaryRange {
   readonly max: number
 }
 
+/** 薪資的兩種計酬方式：月薪、時薪 */
+export type SalaryKind = 'monthly' | 'hourly'
+
+/** 僱用類型對應的計酬方式：正職以月薪、打工以時薪計酬 */
+export const SALARY_KIND_OF: Readonly<Record<EmploymentType, SalaryKind>> = {
+  fullTime: 'monthly',
+  partTime: 'hourly',
+}
+
 /** 薪資：包含正職時有月薪區間，包含打工時有時薪區間 */
-export interface Salary {
-  readonly monthly?: SalaryRange
-  readonly hourly?: SalaryRange
+export type Salary = { readonly [kind in SalaryKind]?: SalaryRange }
+
+/** 職缺的僱用類型組合：只有正職、只有打工、兩者皆是 */
+export type EmploymentCombination = EmploymentType | 'both'
+
+export function employmentCombinationOf(
+  employmentTypes: readonly EmploymentType[],
+): EmploymentCombination {
+  const fullTime = employmentTypes.includes('fullTime')
+  const partTime = employmentTypes.includes('partTime')
+  if (fullTime && partTime) return 'both'
+  return fullTime ? 'fullTime' : 'partTime'
 }
 
 /** 職缺 */
@@ -70,31 +88,14 @@ export function salaryRuleViolations(
 ): SalaryRuleViolation[] {
   if (employmentTypes.length === 0) return ['noEmploymentType']
   const violations: SalaryRuleViolation[] = []
-  function check(
-    included: boolean,
-    range: SalaryRange | undefined,
-    required: SalaryRuleViolation,
-    notAllowed: SalaryRuleViolation,
-    invalid: SalaryRuleViolation,
-  ) {
-    if (included && !range) violations.push(required)
-    else if (!included && range) violations.push(notAllowed)
-    else if (range && salaryRangeViolation(range)) violations.push(invalid)
+  for (const type of ['fullTime', 'partTime'] as const) {
+    const kind = SALARY_KIND_OF[type]
+    const included = employmentTypes.includes(type)
+    const range = salary[kind]
+    if (included && !range) violations.push(`${kind}Required`)
+    else if (!included && range) violations.push(`${kind}NotAllowed`)
+    else if (range && salaryRangeViolation(range)) violations.push(`${kind}Invalid`)
   }
-  check(
-    employmentTypes.includes('fullTime'),
-    salary.monthly,
-    'monthlyRequired',
-    'monthlyNotAllowed',
-    'monthlyInvalid',
-  )
-  check(
-    employmentTypes.includes('partTime'),
-    salary.hourly,
-    'hourlyRequired',
-    'hourlyNotAllowed',
-    'hourlyInvalid',
-  )
   return violations
 }
 

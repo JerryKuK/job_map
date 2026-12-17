@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { expectFocusTrappedIn } from '../../test/focus'
 import { makeJob, northOfDefaultLocation } from '../../test/job-fixtures'
 import { givenMockJobs, givenReadFailure, givenWriteFailure } from '../../test/mock-api'
 import { renderApp } from '../../test/render-app'
@@ -101,6 +102,14 @@ describe('職缺詳情', () => {
     expect(within(detail).queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('焦點鎖在詳情內：Tab 與 Shift+Tab 不會移到背景', async () => {
+    givenMockJobs([storeManager])
+    renderApp()
+
+    const { user, detail } = await openDetail('門市店長')
+    await expectFocusTrappedIn(user, detail)
+  })
+
   it('按「關閉」會關閉詳情', async () => {
     givenMockJobs([storeManager])
     renderApp()
@@ -122,6 +131,17 @@ describe('刪除職缺', () => {
       .getAllByRole('listitem')
       .map((item) => within(item).getByRole('heading').textContent)
   }
+
+  it('焦點鎖在確認框內：Tab 不會移到後面的詳情或背景', async () => {
+    givenMockJobs([storeManager])
+    renderApp()
+
+    const { user, detail } = await openDetail('門市店長')
+    await user.click(within(detail).getByRole('button', { name: '刪除' }))
+    const confirm = screen.getByRole('alertdialog', { name: '確定要刪除這筆職缺？' })
+
+    await expectFocusTrappedIn(user, confirm)
+  })
 
   it('按下刪除後先出現確認框，取消時不刪除', async () => {
     givenMockJobs([storeManager, barista])

@@ -98,3 +98,36 @@ describe('僱用類型分頁', () => {
     expect(await listedTitles()).toEqual(['門市店長', '咖啡師'])
   })
 })
+
+describe('分頁的鍵盤操作與無障礙關聯', () => {
+  it('左右方向鍵切換分頁並移動焦點，到頭時繞回另一端', async () => {
+    givenMixedJobs()
+    renderApp()
+    const user = userEvent.setup()
+    const allTab = await screen.findByRole('tab', { name: /全部/ })
+    allTab.focus()
+
+    await user.keyboard('{ArrowRight}')
+    const fullTimeTab = screen.getByRole('tab', { name: /正職/ })
+    expect(fullTimeTab).toHaveAttribute('aria-selected', 'true')
+    expect(fullTimeTab).toHaveFocus()
+    expect(await listedTitles()).toEqual(['前端工程師', '門市店長'])
+
+    await user.keyboard('{ArrowLeft}{ArrowLeft}')
+    const partTimeTab = screen.getByRole('tab', { name: /打工/ })
+    expect(partTimeTab).toHaveAttribute('aria-selected', 'true')
+    expect(partTimeTab).toHaveFocus()
+  })
+
+  it('只有選取中的分頁可用 Tab 鍵進入，分頁以 aria-controls 指向包含清單的分頁內容', async () => {
+    givenMixedJobs()
+    renderApp()
+    const allTab = await screen.findByRole('tab', { name: /全部/ })
+
+    expect(allTab).toHaveAttribute('tabindex', '0')
+    expect(screen.getByRole('tab', { name: /正職/ })).toHaveAttribute('tabindex', '-1')
+    const panel = screen.getByRole('tabpanel', { name: /全部/ })
+    expect(allTab).toHaveAttribute('aria-controls', panel.id)
+    expect(await within(panel).findByRole('list', { name: '職缺清單' })).toBeInTheDocument()
+  })
+})

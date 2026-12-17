@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { salaryRangeViolation, salaryRuleViolations } from './job'
+import {
+  employmentCombinationOf,
+  SALARY_KIND_OF,
+  salaryRangeViolation,
+  salaryRuleViolations,
+} from './job'
 
 describe('薪資區間', () => {
   it('最低與最高都是正整數且最低不高於最高時有效', () => {
@@ -50,5 +55,20 @@ describe('僱用類型與薪資的規則', () => {
     expect(salaryRuleViolations(['fullTime'], { monthly: { min: 5, max: 1 } })).toEqual([
       'monthlyInvalid',
     ])
+  })
+})
+
+describe('僱用類型組合', () => {
+  it('只有正職、只有打工、兩者皆是', () => {
+    expect(employmentCombinationOf(['fullTime'])).toBe('fullTime')
+    expect(employmentCombinationOf(['partTime'])).toBe('partTime')
+    expect(employmentCombinationOf(['partTime', 'fullTime'])).toBe('both')
+  })
+})
+
+describe('僱用類型與薪資種類的對應', () => {
+  it('正職以月薪計酬，打工以時薪計酬', () => {
+    expect(SALARY_KIND_OF.fullTime).toBe('monthly')
+    expect(SALARY_KIND_OF.partTime).toBe('hourly')
   })
 })

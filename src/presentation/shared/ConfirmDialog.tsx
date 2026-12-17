@@ -1,5 +1,7 @@
-import { useEffect, useId } from 'react'
+import { useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { useEscapeKey } from './use-escape-key'
+import { useFocusTrap } from './use-focus-trap'
 
 interface ConfirmDialogProps {
   readonly title: string
@@ -10,7 +12,7 @@ interface ConfirmDialogProps {
 }
 
 /**
- * 執行無法復原的操作前的確認框；按 Esc 等同取消。
+ * 執行無法復原的操作前的確認框；按 Esc 等同取消，焦點鎖在確認框內。
  * 以 portal 渲染在 body 底下，不受呼叫端所在的層疊環境（例如清單面板、測試面板）限制。
  */
 export function ConfirmDialog({
@@ -22,18 +24,14 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const titleId = useId()
   const messageId = useId()
-
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onCancel()
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [onCancel])
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useEscapeKey(onCancel)
+  useFocusTrap(dialogRef)
 
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 p-4">
       <div
+        ref={dialogRef}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}

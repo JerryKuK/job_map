@@ -3,6 +3,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { TAIPEI_STATION_ADDRESS } from '../../test/fake-address-search'
 import { dragFakePinTo } from '../../test/fake-map-actions'
+import { expectFocusTrappedIn } from '../../test/focus'
 import { makeJob, northOfDefaultLocation } from '../../test/job-fixtures'
 import { givenMockJobs, givenSearchApiUsesRadius, givenWriteFailure } from '../../test/mock-api'
 import { renderApp } from '../../test/render-app'
@@ -40,6 +41,17 @@ async function fillValidPartTimeJob(user: UserEvent, form: HTMLElement) {
 }
 
 describe('新增職缺', () => {
+  it('焦點鎖在表單內：Tab 與 Shift+Tab 不會移到背景', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([])
+    renderApp()
+
+    const form = await openCreateForm(user)
+    await fillValidPartTimeJob(user, form)
+
+    await expectFocusTrappedIn(user, form)
+  })
+
   it('填好表單送出後關閉表單，重新查詢的清單與地圖出現新職缺', async () => {
     const user = userEvent.setup()
     givenMockJobs([makeJob({ id: 'a', title: '既有職缺', location: northOfDefaultLocation(2) })])

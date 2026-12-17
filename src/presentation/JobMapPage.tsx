@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { createDefaultJobSearchQuery } from '../application/job-search-query'
 import type { JobSelection, MapFocus } from '../application/map-view'
 import type { SearchPreferencesStore } from '../application/search-preferences'
@@ -6,7 +6,7 @@ import type { Job } from '../domain/job'
 import { AddressSearchBox } from './address/AddressSearchBox'
 import { useBrowserServices } from './browser-services'
 import { CreateJobDialog } from './jobs/CreateJobDialog'
-import { EmploymentTabs } from './jobs/EmploymentTabs'
+import { EmploymentTabPanel, EmploymentTabs } from './jobs/EmploymentTabs'
 import { JobList } from './jobs/JobList'
 import { SavedJobNotice } from './jobs/SavedJobNotice'
 import {
@@ -59,6 +59,7 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
   // 「前往查看」要地圖移過去的位置；不改變搜尋中心與搜尋範圍
   const [mapFocus, setMapFocus] = useState<MapFocus | null>(null)
   const hiddenReasonOf = useSavedJobHiddenReason()
+  const tabsId = useId()
 
   // 新增或編輯成功（清單已重新查詢）：出現在目前清單就選取它，讓清單捲到該筆、地圖移到標記；
   // 不在清單中則維持搜尋中心、搜尋範圍與分頁，改以提示告知原因。回傳是否出現在目前清單
@@ -131,6 +132,7 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
                 <SearchRadiusSlider radiusKm={query.radiusKm} onChange={changeRadius} />
               </div>
               <EmploymentTabs
+                idPrefix={tabsId}
                 query={query}
                 onChange={(employmentFilter) => updatePreferences({ employmentFilter })}
               />
@@ -138,16 +140,18 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
             </>
           }
         >
-          <JobList
-            query={query}
-            selectedJobId={selectedJobId}
-            onSelectJob={selectJob}
-            onJobUpdated={(job) => handleJobSaved(job, 'updated')}
-            // 刪除的職缺若是選取中的那筆，清掉選取，不留下指向已不存在職缺的狀態
-            onJobDeleted={(jobId) =>
-              setSelection((current) => (current?.jobId === jobId ? null : current))
-            }
-          />
+          <EmploymentTabPanel idPrefix={tabsId} filter={query.employmentFilter}>
+            <JobList
+              query={query}
+              selectedJobId={selectedJobId}
+              onSelectJob={selectJob}
+              onJobUpdated={(job) => handleJobSaved(job, 'updated')}
+              // 刪除的職缺若是選取中的那筆，清掉選取，不留下指向已不存在職缺的狀態
+              onJobDeleted={(jobId) =>
+                setSelection((current) => (current?.jobId === jobId ? null : current))
+              }
+            />
+          </EmploymentTabPanel>
         </JobListPanel>
         <section aria-label="地圖" className="relative min-h-0 flex-1">
           <JobMapPanel

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { failureMessage } from '../errors/failure-message'
-import { ConfirmDialog } from '../jobs/ConfirmDialog'
+import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { TestPanelSection } from './TestPanelSection'
 import { useResetJobs } from './use-reset-jobs'
 
