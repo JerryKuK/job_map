@@ -5,3 +5,27 @@
 .env
 .env.local
 .env.*.local
+# 其他模式的環境檔（例如 .env.production）也一律排除，只留範例
+.env.*
+!.env.example
+
+# 相依套件與建置產物
+node_modules/
+dist/
+dist-ssr/
+coverage/
+*.tsbuildinfo
+
+# 記錄檔
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# 編輯器與系統檔
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Claude Code 的 worktree
+.claude/worktrees/

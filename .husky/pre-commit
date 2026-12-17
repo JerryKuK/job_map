@@ -1,0 +1,39 @@
+# 提交前機密掃描：依序執行 Gitleaks 與 TruffleHog，任一發現問題即中止提交。
+# 兩個工具使用開發者機器上已安裝的版本（例如以 Homebrew 安裝），不由專案安裝。
+
+# 從圖形介面工具提交時 PATH 可能不含 Homebrew，補上常見的安裝路徑
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+require_tool() {
+  if ! command -v "$1" >/dev/null 2>&1; then
+    echo "提交前檢查失敗：找不到 $1，請先安裝（例如 brew install $1）。" >&2
+    exit 1
+  fi
+}
+
+require_tool gitleaks
+require_tool trufflehog
+
+echo "提交前檢查（1/2）：Gitleaks 掃描暫存區…"
+if ! gitleaks git --pre-commit --staged --redact --no-banner --verbose; then
+  echo "提交已中止：Gitleaks 在暫存區發現疑似機密。" >&2
+  exit 1
+fi
+
+echo "提交前檢查（2/2）：TruffleHog 掃描暫存的變更…"
+# 不用 `trufflehog git file://. --since-commit HEAD`：在 hook 內 Git 會設定 GIT_DIR 與
+# GIT_INDEX_FILE，TruffleHog 複製儲存庫時受其影響而掃不到暫存的變更（實測 0 筆）。
+# 改由 git diff 取出暫存區中新增的行，交給 TruffleHog 從標準輸入掃描。
+# --fail 讓它在發現結果時回傳非零（183）；
+# --no-verification 不把疑似機密送到外部服務驗證，未驗證的結果一樣會擋下。
+staged_additions() {
+  git diff --cached --no-color --no-ext-diff --unified=0 |
+    awk '/^\+\+\+ (b\/|\/dev\/null)/ { next } /^\+/ { print substr($0, 2) }'
+}
+
+trufflehog_status=0
+staged_additions | trufflehog stdin --no-verification --no-update --fail || trufflehog_status=$?
+if [ "$trufflehog_status" -ne 0 ]; then
+  echo "提交已中止：TruffleHog 在暫存的變更發現疑似機密（結束碼 $trufflehog_status）。" >&2
+  exit 1
+fi

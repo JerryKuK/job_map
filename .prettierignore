@@ -1,0 +1,8 @@
+# 建置產物與自動產生的檔案不排版
+dist
+coverage
+pnpm-lock.yaml
+public/mockServiceWorker.js
+# 規格、工單與專案文件由人撰寫，保留原排版
+.scratch
+docs
