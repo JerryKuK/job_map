@@ -1,9 +1,11 @@
 import { useMemo, type ReactNode } from 'react'
+import { isSimulatingFailure } from '../../application/failure-simulation'
 import type { JobSearchQuery } from '../../application/job-search-query'
 import type { JobSelection, MapFocus } from '../../application/map-view'
 import type { Coordinates } from '../../domain/coordinates'
 import { useBrowserServices } from '../browser-services'
 import { useJobSearch } from '../jobs/use-job-search'
+import { useFailureSimulation } from '../test-panel/failure-simulation-context'
 import { ReturnToMyLocationButton } from './ReturnToMyLocationButton'
 import { toJobMarker } from './markers'
 
@@ -42,6 +44,8 @@ export function JobMapPanel({
   const { MapView } = useBrowserServices()
   const { data } = useJobSearch(query)
   const markers = useMemo(() => (data ? data.jobs.map(({ job }) => toJobMarker(job)) : []), [data])
+  // 畫面頂端的「模擬失敗中」提示（約 20px 高）出現時往下讓開，不與地址搜尋框重疊
+  const bannerShown = isSimulatingFailure(useFailureSimulation().settings)
 
   return (
     <div className="relative h-full w-full bg-slate-100">
@@ -56,7 +60,11 @@ export function JobMapPanel({
         focus={focus}
       />
       {topOverlay && (
-        <div className="pointer-events-none absolute inset-x-16 top-3 flex justify-center *:pointer-events-auto">
+        <div
+          className={`pointer-events-none absolute inset-x-16 flex justify-center *:pointer-events-auto ${
+            bannerShown ? 'top-7' : 'top-3'
+          }`}
+        >
           {topOverlay}
         </div>
       )}
