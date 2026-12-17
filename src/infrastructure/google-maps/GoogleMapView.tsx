@@ -1,5 +1,5 @@
 // MapView 介面的 Google Maps 實作（@vis.gl/react-google-maps）；只在瀏覽器以 Playwright MCP 驗證
-import { APIProvider, Map } from '@vis.gl/react-google-maps'
+import { APIProvider, ControlPosition, Map } from '@vis.gl/react-google-maps'
 import { useState } from 'react'
 import type { MapViewProps } from '../../application/map-view'
 import { useGoogleMapsAuthFailed } from './auth-failure'
@@ -77,6 +77,8 @@ function GoogleMapContent({
       mapTypeControl={false}
       streetViewControl={false}
       fullscreenControl={false}
+      // 縮放／平移控制項放右上：右下角固定有測試面板的齒輪按鈕，放預設的右下會被擋住
+      cameraControlOptions={{ position: ControlPosition.RIGHT_TOP }}
       className="h-full w-full"
     >
       <SearchRadiusCircle center={center} radiusKm={radiusKm} />
