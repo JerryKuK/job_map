@@ -6,7 +6,12 @@ import { storedJob } from '../../test/browser-storage'
 import { TAIPEI_STATION_ADDRESS } from '../../test/fake-address-search'
 import { dragFakeMapTo, dragFakePinTo } from '../../test/fake-map-actions'
 import { makeJob, northOfDefaultLocation } from '../../test/job-fixtures'
-import { givenMockJobs, givenSearchFailsFor, givenWriteFailure } from '../../test/mock-api'
+import {
+  givenMockJobs,
+  givenSearchFailsFor,
+  givenWriteFailure,
+  setMockApiDelay,
+} from '../../test/mock-api'
 import { renderApp } from '../../test/render-app'
 
 const storeManager = makeJob({
@@ -190,6 +195,54 @@ describe('編輯後不在搜尋範圍內或不符合目前分頁', () => {
     expect(map).toHaveTextContent('地圖查看 門市店長')
     return map
   }
+
+  it('重設資料後，選取與「前往查看」標示的位置都清空', async () => {
+    const user = userEvent.setup()
+    // 與初始資料中最近的一筆（job-041 會計專員）同識別碼：重設後若選取沒清，那筆會被標成選取
+    const sameIdAsSeed = makeJob({
+      id: 'job-041',
+      title: '使用者的職缺',
+      location: northOfDefaultLocation(1),
+    })
+    givenMockJobs([storeManager, sameIdAsSeed])
+    renderApp()
+    const form = await openEditForm(user, '門市店長')
+    await dragFakePinTo(user, northOfDefaultLocation(8))
+    await user.click(within(form).getByRole('button', { name: '儲存' }))
+    const notice = await savedJobNotice('已更新，但不在目前搜尋範圍內')
+    await user.click(within(notice).getByRole('button', { name: '前往查看' }))
+    await user.click(within(fakeMap()).getByRole('button', { name: /標記 使用者的職缺/ }))
+    expect(fakeMap()).toHaveTextContent('地圖查看 門市店長')
+    expect(fakeMap()).toHaveTextContent('地圖移到 使用者的職缺')
+
+    await user.click(screen.getByRole('button', { name: '開啟測試面板' }))
+    const panel = screen.getByRole('dialog', { name: '測試面板' })
+    await user.click(within(panel).getByRole('button', { name: '重設資料' }))
+    const confirm = screen.getByRole('alertdialog', { name: '確定要重設資料？' })
+    await user.click(within(confirm).getByRole('button', { name: '確定重設' }))
+
+    await waitFor(async () => expect(await listedTitles()).toContain('會計專員'))
+    expect(fakeMap()).not.toHaveTextContent('地圖查看')
+    expect(fakeMap()).toHaveTextContent('地圖移到 （無）')
+    const list = screen.getByRole('list', { name: '職缺清單' })
+    expect(list.querySelector('[aria-current="true"]')).toBeNull()
+  })
+
+  it('重設進行中就關掉測試面板，重設完成後「前往查看」標示的位置仍會清掉', async () => {
+    const user = userEvent.setup()
+    const map = await viewJobMovedOutOfSearchArea(user)
+    setMockApiDelay(200)
+
+    await user.click(screen.getByRole('button', { name: '開啟測試面板' }))
+    const panel = screen.getByRole('dialog', { name: '測試面板' })
+    await user.click(within(panel).getByRole('button', { name: '重設資料' }))
+    const confirm = screen.getByRole('alertdialog', { name: '確定要重設資料？' })
+    await user.click(within(confirm).getByRole('button', { name: '確定重設' }))
+    await user.click(screen.getByRole('button', { name: '關閉測試面板' }))
+    expect(map).toHaveTextContent('地圖查看 門市店長')
+
+    await waitFor(() => expect(map).not.toHaveTextContent('地圖查看'), { timeout: 3000 })
+  })
 
   it('「前往查看」之後換了搜尋中心，地圖不再標示查看的位置', async () => {
     const user = userEvent.setup()

@@ -117,7 +117,7 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
         </section>
       </main>
       <SimulatedFailureBanner />
-      <TestPanel />
+      <TestPanel onJobsReset={browsing.jobsReset} />
       {browsing.detailJob && (
         <JobDetailDialog
           job={browsing.detailJob}

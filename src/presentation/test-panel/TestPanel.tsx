@@ -26,7 +26,12 @@ function GearIcon() {
  * 畫面角落的齒輪按鈕與測試面板，所有人都看得到。
  * 面板不遮住畫面（非強制回應），方便一邊調整設定一邊觀察結果，所以不鎖定焦點；按 Esc 關閉。
  */
-export function TestPanel() {
+interface TestPanelProps {
+  /** 「重設資料」成功後呼叫 */
+  readonly onJobsReset: () => void
+}
+
+export function TestPanel({ onJobsReset }: TestPanelProps) {
   const [isOpen, setIsOpen] = useState(false)
   const titleId = useId()
 
@@ -61,7 +66,7 @@ export function TestPanel() {
           </header>
           <div className="space-y-5 p-4">
             <FailureSettingsSection />
-            <ResetDataSection />
+            <ResetDataSection onJobsReset={onJobsReset} />
           </div>
         </div>
       )}

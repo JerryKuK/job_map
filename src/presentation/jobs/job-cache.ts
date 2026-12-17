@@ -100,13 +100,19 @@ export function useDeleteJob() {
   })
 }
 
-/** 經模擬 API 把職缺還原成初始資料；成功後重新查詢所有職缺相關資料 */
-export function useResetJobs() {
+/**
+ * 經模擬 API 把職缺還原成初始資料；成功後重新查詢所有職缺相關資料，再呼叫 onReset。
+ * onReset 掛在 mutation 本身：重設途中關掉測試面板（呼叫端卸載）也照樣會呼叫。
+ */
+export function useResetJobs(onReset?: () => void) {
   const repository = useJobRepository()
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => repository.resetAll(),
-    onSuccess: () => refetch(queryClient, [jobKeys.all]),
+    onSuccess: async () => {
+      await refetch(queryClient, [jobKeys.all])
+      onReset?.()
+    },
   })
 }
 

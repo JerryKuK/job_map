@@ -117,6 +117,11 @@ export function useJobBrowsing({ query, searchCenter, showAllJobs }: JobBrowsing
     jobUpdated(job: Job) {
       void handleSaved(job, 'updated')
     },
+    /** 重設資料成功後呼叫：職缺換成初始資料，選取與「前往查看」標示的位置都清空 */
+    jobsReset() {
+      setSelection(null)
+      setViewedJob(null)
+    },
     /** 刪除成功後呼叫：選取中或「前往查看」的若是這筆就清掉，不留下指向已不存在職缺的狀態 */
     jobDeleted(jobId: string) {
       setSelection((current) => clearIfDeleted(current, jobId))

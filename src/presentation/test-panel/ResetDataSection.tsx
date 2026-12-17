@@ -4,9 +4,14 @@ import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { TestPanelSection } from './TestPanelSection'
 import { useResetJobs } from '../jobs/job-cache'
 
+interface ResetDataSectionProps {
+  /** 重設成功、清單已重新查詢後呼叫 */
+  readonly onJobsReset: () => void
+}
+
 /** 測試面板的「重設資料」：只還原職缺，搜尋範圍與分頁等設定保持不變 */
-export function ResetDataSection() {
-  const resetJobs = useResetJobs()
+export function ResetDataSection({ onJobsReset }: ResetDataSectionProps) {
+  const resetJobs = useResetJobs(onJobsReset)
   const [isConfirming, setIsConfirming] = useState(false)
 
   function handleConfirm() {
