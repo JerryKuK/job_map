@@ -82,6 +82,25 @@ describe('職缺詳情', () => {
     expect(within(detail).getByText('負責門市營運與排班')).toBeInTheDocument()
   })
 
+  it('讀取最新內容失敗時可按「重試」，成功後錯誤訊息消失並顯示最新內容', async () => {
+    givenMockJobs([storeManager])
+    renderApp()
+    await screen.findByRole('list', { name: '職缺清單' })
+    givenReadFailure('serverError')
+
+    const { user, detail } = await openDetail('門市店長')
+    expect(await within(detail).findByRole('alert')).toHaveTextContent(
+      '無法載入最新的職缺內容：伺服器發生錯誤，請稍後再試',
+    )
+
+    givenReadFailure('normal')
+    givenMockJobs([{ ...storeManager, description: '更新後的描述' }])
+    await user.click(within(detail).getByRole('button', { name: '重試' }))
+
+    expect(await within(detail).findByText('更新後的描述')).toBeInTheDocument()
+    expect(within(detail).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('按「關閉」會關閉詳情', async () => {
     givenMockJobs([storeManager])
     renderApp()

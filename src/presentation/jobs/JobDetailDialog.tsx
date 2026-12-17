@@ -13,14 +13,39 @@ import {
 } from './format'
 import { useDeleteJob, useJobDetail } from './use-job-detail'
 
-/** 讀取最新內容失敗：依失敗種類顯示訊息；找不到職缺時直接說明原因 */
-function LoadErrorMessage({ error }: { error: Error }) {
+/**
+ * 讀取最新內容失敗：依失敗種類顯示共用的錯誤訊息並提供「重試」；
+ * 找不到職缺時直接說明原因（重試也不會有結果，不提供按鈕）
+ */
+function LoadErrorMessage({
+  error,
+  onRetry,
+  retrying,
+}: {
+  error: Error
+  onRetry: () => void
+  retrying: boolean
+}) {
+  const notFound = error instanceof JobNotFoundError
   return (
-    <p role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">
-      {error instanceof JobNotFoundError
-        ? error.message
-        : `無法載入最新的職缺內容：${failureMessage(error)}`}
-    </p>
+    <div
+      role="alert"
+      className="flex items-center gap-2 rounded bg-red-50 px-3 py-2 text-sm text-red-700"
+    >
+      <p className="mr-auto">
+        {notFound ? error.message : `無法載入最新的職缺內容：${failureMessage(error)}`}
+      </p>
+      {!notFound && (
+        <button
+          type="button"
+          onClick={onRetry}
+          disabled={retrying}
+          className="shrink-0 rounded-md bg-red-700 px-3 py-1 text-xs font-medium text-white hover:bg-red-800 disabled:opacity-50"
+        >
+          {retrying ? '重試中…' : '重試'}
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -53,7 +78,7 @@ export function JobDetailDialog({
   onDeleted,
 }: JobDetailDialogProps) {
   const titleId = useId()
-  const { data: job = initialJob, error: loadError } = useJobDetail(initialJob)
+  const { data: job = initialJob, error: loadError, refetch, isFetching } = useJobDetail(initialJob)
   const deleteJob = useDeleteJob()
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
@@ -113,7 +138,13 @@ export function JobDetailDialog({
         </header>
 
         <div className="space-y-4 overflow-y-auto p-5 text-sm text-slate-700">
-          {loadError && <LoadErrorMessage error={loadError} />}
+          {loadError && (
+            <LoadErrorMessage
+              error={loadError}
+              onRetry={() => void refetch()}
+              retrying={isFetching}
+            />
+          )}
           <div className="flex flex-wrap gap-2">
             {job.employmentTypes.map((type) => (
               <span
