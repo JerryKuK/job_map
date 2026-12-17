@@ -1,6 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { fakeAddressSearch, TAIPEI_101_ADDRESS } from '../test/fake-address-search'
+import { failed, fakeGeolocation, located } from '../test/fake-geolocation'
 import { dragFakeMapTo } from '../test/fake-map-actions'
 import { makeJob, northOf, northOfDefaultLocation, TAIPEI_101 } from '../test/job-fixtures'
 import { givenMockJobs } from '../test/mock-api'
@@ -24,9 +26,9 @@ const jobsNearBoth = () =>
     makeJob({ id: 'b', title: '台北車站旁的職缺', location: northOfDefaultLocation(1) }),
   ])
 
-async function startAtTaipeiStation(): Promise<UserEvent> {
+async function startAtTaipeiStation(options?: Parameters<typeof renderApp>[0]): Promise<UserEvent> {
   jobsNearBoth()
-  renderApp()
+  renderApp(options)
   const user = userEvent.setup()
   await within(fakeMap()).findByText('地圖中心 25.0478,121.5170')
   expect(await listedTitles()).toEqual(['台北車站旁的職缺'])
@@ -91,5 +93,123 @@ describe('搜尋此區域', () => {
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: '搜尋此區域' })).not.toBeInTheDocument(),
     )
+  })
+})
+
+function addressBox() {
+  return screen.getByRole('combobox', { name: '搜尋地址' })
+}
+
+async function selectAddress(user: UserEvent, input: string, suggestion: RegExp) {
+  await user.type(addressBox(), input)
+  await user.click(await screen.findByRole('option', { name: suggestion }))
+}
+
+describe('地址搜尋', () => {
+  it('輸入時顯示地址建議', async () => {
+    const user = await startAtTaipeiStation()
+
+    await user.type(addressBox(), '101')
+
+    const suggestions = await screen.findByRole('listbox', { name: '地址建議' })
+    expect(
+      within(suggestions)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual([TAIPEI_101_ADDRESS.text])
+  })
+
+  it('選取地址後搜尋中心換成該地址，地圖移過去，搜尋範圍圓跟著移動', async () => {
+    const user = await startAtTaipeiStation()
+
+    await selectAddress(user, '101', /台北 101/)
+
+    expect(within(fakeMap()).getByText('地圖中心 25.0330,121.5654')).toBeInTheDocument()
+    expect(
+      within(fakeMap()).getByText('搜尋範圍圓 圓心 25.0330,121.5654 半徑 5 公里'),
+    ).toBeInTheDocument()
+    await waitFor(async () => expect(await listedTitles()).toEqual(['101 旁的職缺']))
+    expect(screen.getByText(`${TAIPEI_101_ADDRESS.address}周邊 5 公里內的職缺`)).toBeInTheDocument()
+    expect(addressBox()).toHaveValue(TAIPEI_101_ADDRESS.address)
+    expect(screen.queryByRole('listbox', { name: '地址建議' })).not.toBeInTheDocument()
+  })
+
+  it('可以用方向鍵與 Enter 選取地址建議', async () => {
+    const user = await startAtTaipeiStation()
+
+    await user.type(addressBox(), '101')
+    await screen.findByRole('option', { name: /台北 101/ })
+    await user.keyboard('{ArrowDown}{Enter}')
+
+    expect(await within(fakeMap()).findByText('地圖中心 25.0330,121.5654')).toBeInTheDocument()
+  })
+
+  it('取得地址建議失敗時顯示可理解的錯誤，頁面其餘功能照常', async () => {
+    const user = await startAtTaipeiStation({
+      addressSearch: fakeAddressSearch([TAIPEI_101_ADDRESS], { suggestFails: true }),
+    })
+
+    await user.type(addressBox(), '101')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('無法取得地址建議')
+    expect(within(fakeMap()).getByText('地圖中心 25.0478,121.5170')).toBeInTheDocument()
+    expect(await listedTitles()).toEqual(['台北車站旁的職缺'])
+  })
+
+  it('選取地址後取得座標失敗時顯示錯誤，搜尋中心維持不變', async () => {
+    const user = await startAtTaipeiStation({
+      addressSearch: fakeAddressSearch([TAIPEI_101_ADDRESS], { resolveFails: true }),
+    })
+
+    await selectAddress(user, '101', /台北 101/)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('無法取得這個地址的位置')
+    expect(within(fakeMap()).getByText('地圖中心 25.0478,121.5170')).toBeInTheDocument()
+    expect(await listedTitles()).toEqual(['台北車站旁的職缺'])
+  })
+
+  it('選取地址後按「回到我的位置」，搜尋中心換回我的位置', async () => {
+    const user = await startAtTaipeiStation()
+    await selectAddress(user, '101', /台北 101/)
+    await waitFor(async () => expect(await listedTitles()).toEqual(['101 旁的職缺']))
+
+    await user.click(screen.getByRole('button', { name: '回到我的位置' }))
+
+    expect(await within(fakeMap()).findByText('地圖中心 25.0478,121.5170')).toBeInTheDocument()
+    await waitFor(async () => expect(await listedTitles()).toEqual(['台北車站旁的職缺']))
+  })
+})
+
+describe('四種搜尋中心來源之間的切換', () => {
+  it('預設位置 → 地址 → 地圖中心 → 我的位置，都套用同一個搜尋範圍', async () => {
+    // 第一次定位失敗（預設位置），按「回到我的位置」時定位成功（台北 101）
+    const user = await startAtTaipeiStation({
+      geolocation: fakeGeolocation(failed('denied'), located(TAIPEI_101)),
+    })
+    expect(screen.getByText('台北車站周邊 5 公里內的職缺')).toBeInTheDocument()
+    // 搜尋範圍改成 3 公里，之後每個來源都沿用
+    fireEvent.change(screen.getByRole('slider', { name: '搜尋範圍' }), { target: { value: '3' } })
+
+    await selectAddress(user, '101', /台北 101/)
+    expect(
+      within(fakeMap()).getByText('搜尋範圍圓 圓心 25.0330,121.5654 半徑 3 公里'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('status', { name: '預設位置提示' })).not.toBeInTheDocument()
+    await waitFor(async () => expect(await listedTitles()).toEqual(['101 旁的職缺']))
+
+    await dragFakeMapTo(user, northOfDefaultLocation(1))
+    await user.click(screen.getByRole('button', { name: '搜尋此區域' }))
+    expect(
+      within(fakeMap()).getByText('搜尋範圍圓 圓心 25.0568,121.5170 半徑 3 公里'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('地圖中心周邊 3 公里內的職缺')).toBeInTheDocument()
+    await waitFor(async () => expect(await listedTitles()).toEqual(['台北車站旁的職缺']))
+
+    await user.click(screen.getByRole('button', { name: '回到我的位置' }))
+    expect(
+      await within(fakeMap()).findByText('搜尋範圍圓 圓心 25.0330,121.5654 半徑 3 公里'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('我的位置周邊 3 公里內的職缺')).toBeInTheDocument()
+    await waitFor(async () => expect(await listedTitles()).toEqual(['101 旁的職缺']))
   })
 })

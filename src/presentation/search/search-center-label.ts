@@ -12,6 +12,6 @@ export function searchCenterLabel(searchCenter: SearchCenter | null): string {
     case 'mapCenter':
       return '地圖中心'
     case 'address':
-      return '選取的地址'
+      return searchCenter.address
   }
 }

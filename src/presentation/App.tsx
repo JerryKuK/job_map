@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { JobRepository } from '../application/job-repository'
 import { createDefaultJobSearchQuery } from '../application/job-search-query'
 import type { SearchPreferencesStore } from '../application/search-preferences'
+import { AddressSearchBox } from './address/AddressSearchBox'
 import { BrowserServicesContext, type BrowserServices } from './browser-services'
 import { EmploymentTabs } from './jobs/EmploymentTabs'
 import { JobList } from './jobs/JobList'
@@ -101,9 +102,18 @@ export function App({
                 onSelectJob={selectJobFromMap}
                 onUserMoveEnd={searchCenterControl.mapMoved}
                 topOverlay={
-                  searchCenterControl.canSearchThisArea && (
-                    <SearchThisAreaButton onClick={searchCenterControl.searchThisArea} />
-                  )
+                  // 地圖上方正中：避開手機版左上與桌面版右下的齒輪、右上的縮放控制項與底部面板
+                  <div className="flex w-full max-w-sm flex-col items-center gap-2">
+                    <AddressSearchBox
+                      label="搜尋地址"
+                      hideLabel
+                      placeholder="輸入地址，換到別處找工作"
+                      onSelect={searchCenterControl.selectAddress}
+                    />
+                    {searchCenterControl.canSearchThisArea && (
+                      <SearchThisAreaButton onClick={searchCenterControl.searchThisArea} />
+                    )}
+                  </div>
                 }
               />
             </section>

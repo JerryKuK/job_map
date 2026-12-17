@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import { createBrowserGeolocationService } from './infrastructure/browser-geolocation'
+import { createGoogleAddressSearch } from './infrastructure/google-maps/google-address-search'
 import { createGoogleMapView } from './infrastructure/google-maps/google-map-view'
 import { createHttpClient } from './infrastructure/http-client'
 import { createApiJobRepository } from './infrastructure/job-api-repository'
@@ -30,6 +31,10 @@ const browserServices = {
     mapId: import.meta.env.VITE_GOOGLE_MAPS_MAP_ID,
   }),
   geolocation: createBrowserGeolocationService(),
+  // 需要在 Google Cloud 啟用 Places API (New)；未啟用時地址搜尋框會顯示錯誤，其餘功能照常
+  addressSearch: createGoogleAddressSearch({
+    apiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
+  }),
 }
 
 createRoot(rootElement).render(
