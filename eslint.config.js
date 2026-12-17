@@ -28,6 +28,8 @@ export default defineConfig([
   //   infrastructure → 可引用 domain、application
   //   presentation   → 可引用 domain、application，不可直接引用 infrastructure
   // 例外：組裝點（src/main.tsx）負責把 infrastructure 的實作接到 presentation，可引用全部四層。
+  // 測試輔助層（src/test：假實作、組裝測試用 App 的輔助函式）可引用全部四層，但只有測試檔（*.test.*）
+  // 能引用它，正式程式碼不可依賴測試輔助。
   // 同一層內部互相引用一律允許。
   {
     files: ['src/**/*.{ts,tsx}'],
@@ -41,6 +43,7 @@ export default defineConfig([
         { type: 'application', pattern: 'src/application' },
         { type: 'infrastructure', pattern: 'src/infrastructure' },
         { type: 'presentation', pattern: 'src/presentation' },
+        { type: 'test-support', pattern: 'src/test' },
       ],
       'boundaries/files': [
         { pattern: 'src/main.tsx', category: 'composition-root' },
@@ -56,9 +59,13 @@ export default defineConfig([
           checkAllOrigins: true,
           policies: [
             {
-              // domain 以外的層與組裝點可以使用外部套件與 Node 內建模組
+              // domain 以外的層、測試輔助層與組裝點可以使用外部套件與 Node 內建模組
               from: [
-                { element: { types: ['application', 'infrastructure', 'presentation'] } },
+                {
+                  element: {
+                    types: ['application', 'infrastructure', 'presentation', 'test-support'],
+                  },
+                },
                 { file: { categories: 'composition-root' } },
               ],
               allow: { to: { module: { origin: ['external', 'core'] } } },
@@ -83,6 +90,28 @@ export default defineConfig([
             {
               from: { element: { type: 'presentation' } },
               allow: { to: { element: { types: ['presentation', 'application', 'domain'] } } },
+            },
+            {
+              // 測試輔助層：組裝測試用的 App，需要引用全部四層
+              from: { element: { type: 'test-support' } },
+              allow: {
+                to: {
+                  element: {
+                    types: [
+                      'domain',
+                      'application',
+                      'infrastructure',
+                      'presentation',
+                      'test-support',
+                    ],
+                  },
+                },
+              },
+            },
+            {
+              // 只有測試檔可以引用測試輔助層
+              from: { file: { categories: 'test' } },
+              allow: { to: { element: { type: 'test-support' } } },
             },
             {
               // 組裝點例外：唯一可以把 infrastructure 接進 presentation 的地方
