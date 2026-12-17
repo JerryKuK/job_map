@@ -2,6 +2,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import { createBrowserGeolocationService } from './infrastructure/browser-geolocation'
 import { createGoogleMapView } from './infrastructure/google-maps/google-map-view'
 import { createHttpClient } from './infrastructure/http-client'
 import { createApiJobRepository } from './infrastructure/job-api-repository'
@@ -28,6 +29,7 @@ const browserServices = {
     apiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY,
     mapId: import.meta.env.VITE_GOOGLE_MAPS_MAP_ID,
   }),
+  geolocation: createBrowserGeolocationService(),
 }
 
 createRoot(rootElement).render(

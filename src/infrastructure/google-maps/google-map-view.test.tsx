@@ -7,6 +7,7 @@ import { createGoogleMapView } from './google-map-view'
 
 const props = {
   center: DEFAULT_LOCATION,
+  myLocation: null,
   radiusKm: 5,
   markers: [],
   selectedJobId: null,
