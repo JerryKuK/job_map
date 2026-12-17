@@ -90,6 +90,7 @@ export function JobMapPage({ searchPreferencesStore }: JobMapPageProps) {
         <section aria-label="職缺地圖區" className="relative min-h-0 flex-1">
           <JobMapPanel
             query={query}
+            searchCenter={searchCenter}
             myLocation={myLocation}
             locating={locating}
             onReturnToMyLocation={() => void returnToMyLocation()}

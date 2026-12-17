@@ -14,7 +14,7 @@ export function useSearchCenter(geolocation: GeolocationService) {
   // 第一次定位還沒有結果時暫以預設位置查詢
   const [searchCenter, setSearchCenter] = useState<SearchCenter>(() => ({
     source: 'locating',
-    coordinates: { ...DEFAULT_LOCATION },
+    coordinates: DEFAULT_LOCATION,
   }))
   // 最近一次取得的我的位置；搜尋中心換成其他來源時仍保留，供地圖標示
   const [myLocation, setMyLocation] = useState<Coordinates | null>(null)
@@ -24,7 +24,7 @@ export function useSearchCenter(geolocation: GeolocationService) {
   // 只採用最後一次請求的結果：StrictMode 重複執行 effect、或連按按鈕時，較早的結果直接忽略
   const latestRequest = useRef(0)
 
-  // 每次都是新的物件：地圖以物件是否換新判斷要不要移到搜尋中心
+  // 每次都建立新的搜尋中心物件：地圖以物件是否換新判斷要不要移回搜尋範圍（座標相同也要移）
   const changeSearchCenter = useCallback((next: SearchCenter) => {
     setDraggedMapCenter(null)
     setSearchCenter(next)
@@ -37,13 +37,12 @@ export function useSearchCenter(geolocation: GeolocationService) {
       if (request !== latestRequest.current) return
       setLocating(false)
       if (result.ok) {
-        const location = { ...result.location }
-        setMyLocation(location)
-        changeSearchCenter({ source: 'myLocation', coordinates: location })
+        setMyLocation(result.location)
+        changeSearchCenter({ source: 'myLocation', coordinates: result.location })
       } else {
         changeSearchCenter({
           source: 'defaultLocation',
-          coordinates: { ...DEFAULT_LOCATION },
+          coordinates: DEFAULT_LOCATION,
           reason: result.reason,
         })
       }
@@ -72,12 +71,12 @@ export function useSearchCenter(geolocation: GeolocationService) {
   const searchThisArea = () => {
     if (!draggedMapCenter) return
     cancelPendingLocate()
-    changeSearchCenter({ source: 'mapCenter', coordinates: { ...draggedMapCenter } })
+    changeSearchCenter({ source: 'mapCenter', coordinates: draggedMapCenter })
   }
 
   const selectAddress = ({ address, location }: ResolvedAddress) => {
     cancelPendingLocate()
-    changeSearchCenter({ source: 'address', coordinates: { ...location }, address })
+    changeSearchCenter({ source: 'address', coordinates: location, address })
   }
 
   return {

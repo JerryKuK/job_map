@@ -1,3 +1,4 @@
+import type { MapViewProps } from '../../application/map-view'
 // 只測不必真的載入 Google 地圖就能觀察的錯誤提示；地圖、標記與聚合本身以 Playwright MCP 驗證
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -5,14 +6,16 @@ import { DEFAULT_LOCATION } from '../../domain/coordinates'
 import { resetGoogleMapsAuthFailure } from './auth-failure'
 import { createGoogleMapView } from './google-maps-factory'
 
-const props = {
+const props: MapViewProps = {
   center: DEFAULT_LOCATION,
   myLocation: null,
   radiusKm: 5,
   markers: [],
-  selectedJob: null,
+  selectedJobId: null,
   onSelectJob: () => {},
   onUserMoveEnd: () => {},
+  focus: null,
+  camera: { seq: 0, to: 'searchArea' },
 }
 
 describe('Google 地圖的錯誤提示', () => {

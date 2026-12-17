@@ -4,13 +4,11 @@ import { useRef, useState, type ReactNode } from 'react'
 import type { LocationPickerProps, MapViewProps } from '../../application/map-view'
 import { useGoogleMapsAuthFailed } from './auth-failure'
 import {
-  FocusFollower,
+  CameraController,
   FocusMarker,
   MyLocationMarker,
   PickerPin,
-  SearchAreaFitter,
   SearchRadiusCircle,
-  SelectedJobFollower,
   type CameraIntent,
 } from './map-overlays'
 import { ClusteredJobMarkers } from './clustered-job-markers'
@@ -115,10 +113,11 @@ function GoogleMapContent({
   myLocation,
   radiusKm,
   markers,
-  selectedJob,
+  selectedJobId,
   onSelectJob,
   onUserMoveEnd,
   focus,
+  camera,
 }: MapViewProps & { mapId: string }) {
   const cameraIntentRef = useRef<CameraIntent>('searchArea')
   return (
@@ -146,17 +145,18 @@ function GoogleMapContent({
       {myLocation && <MyLocationMarker location={myLocation} />}
       <ClusteredJobMarkers
         markers={markers}
-        selectedJobId={selectedJob?.jobId ?? null}
+        selectedJobId={selectedJobId}
         onSelectJob={onSelectJob}
       />
-      <SearchAreaFitter center={center} radiusKm={radiusKm} cameraIntentRef={cameraIntentRef} />
-      <SelectedJobFollower
+      {focus && <FocusMarker focus={focus} />}
+      <CameraController
+        camera={camera}
+        center={center}
+        radiusKm={radiusKm}
         markers={markers}
-        selectedJob={selectedJob}
+        focus={focus}
         cameraIntentRef={cameraIntentRef}
       />
-      {focus && <FocusMarker focus={focus} />}
-      <FocusFollower focus={focus ?? null} cameraIntentRef={cameraIntentRef} />
     </Map>
   )
 }
