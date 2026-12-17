@@ -2,6 +2,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { JobRepository } from '../application/job-repository'
 import { createDefaultJobSearchQuery } from '../application/job-search-query'
+import { EmploymentTabs } from './jobs/EmploymentTabs'
 import { JobList } from './jobs/JobList'
 import { JobRepositoryContext } from './jobs/job-repository-context'
 
@@ -12,8 +13,8 @@ interface AppProps {
 
 // JobMap 的根元件；依賴由組裝點（main.tsx）注入
 export function App({ queryClient, jobRepository }: AppProps) {
-  // 搜尋中心、搜尋範圍與分頁目前固定為預設值，後續工單（03、04、06）再接上操作
-  const [query] = useState(createDefaultJobSearchQuery)
+  // 搜尋中心與搜尋範圍目前固定為預設值，後續工單（04、06）再接上操作
+  const [query, setQuery] = useState(createDefaultJobSearchQuery)
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -24,6 +25,10 @@ export function App({ queryClient, jobRepository }: AppProps) {
             <p className="mt-1 mb-4 text-sm text-slate-500">
               台北車站周邊 {query.radiusKm} 公里內的職缺
             </p>
+            <EmploymentTabs
+              query={query}
+              onChange={(employmentFilter) => setQuery((prev) => ({ ...prev, employmentFilter }))}
+            />
             <JobList query={query} />
           </div>
         </main>
