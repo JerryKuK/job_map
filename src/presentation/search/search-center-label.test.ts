@@ -19,6 +19,15 @@ describe('搜尋中心在標題上的名稱', () => {
     expect(label('10048台北市中正區忠孝西路一段49號')).toBe('台北市中正區忠孝西路一段49號')
   })
 
+  it('去掉開頭的「台灣」或「臺灣」，郵遞區號在國名前後都可', () => {
+    const label = (address: string) =>
+      searchCenterLabel({ source: 'address', coordinates: { lat: 0, lng: 0 }, address })
+    expect(label('台灣台北市信義區市府路45號')).toBe('台北市信義區市府路45號')
+    expect(label('臺灣臺北市信義區市府路45號')).toBe('臺北市信義區市府路45號')
+    expect(label('110台灣台北市信義區市府路45號')).toBe('台北市信義區市府路45號')
+    expect(label('台灣 110 台北市信義區市府路 45 號')).toBe('台北市信義區市府路45號')
+  })
+
   it('預設位置與定位中顯示預設位置的名稱', () => {
     expect(
       searchCenterLabel({
