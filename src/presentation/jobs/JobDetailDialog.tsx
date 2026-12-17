@@ -1,10 +1,9 @@
-import { useId, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useId, useState } from 'react'
 import { JobNotFoundError } from '../../application/errors'
 import type { Job } from '../../domain/job'
 import { failureMessage } from '../errors/failure-message'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
-import { useModalLayer } from '../shared/use-modal-layer'
+import { ModalDialog } from '../shared/ModalDialog'
 import { EditJobDialog } from './EditJobDialog'
 import { formatPostedAt } from './format'
 import { EmploymentTypeBadges, SalaryLines } from './JobEmploymentDetails'
@@ -80,10 +79,6 @@ export function JobDetailDialog({
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
 
-  const dialogRef = useRef<HTMLDivElement>(null)
-  // 按 Esc 關閉、焦點鎖在詳情內；確認框或編輯表單開在上面時，按鍵自動交給它們
-  useModalLayer({ containerRef: dialogRef, onEscape: onClose })
-
   function handleConfirmDelete() {
     setIsConfirmingDelete(false)
     // 清單重新查詢完成後才關閉詳情，被刪除的職缺會同時從清單消失；
@@ -100,13 +95,13 @@ export function JobDetailDialog({
     return <EditJobDialog job={job} onUpdated={handleUpdated} onClose={() => setIsEditing(false)} />
   }
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
+  return (
+    <>
+      {/* 按 Esc 關閉、焦點鎖在詳情內；確認框開在上面時，按鍵自動交給它 */}
+      <ModalDialog
+        layout="centered"
+        labelledBy={titleId}
+        onEscape={onClose}
         className="flex max-h-full w-full max-w-lg flex-col rounded-xl bg-white shadow-xl"
       >
         <header className="flex items-start justify-between gap-3 border-b border-slate-200 p-5">
@@ -172,7 +167,7 @@ export function JobDetailDialog({
             {deleteJob.isPending ? '刪除中…' : '刪除'}
           </button>
         </footer>
-      </div>
+      </ModalDialog>
 
       {isConfirmingDelete && (
         <ConfirmDialog
@@ -183,7 +178,6 @@ export function JobDetailDialog({
           onCancel={() => setIsConfirmingDelete(false)}
         />
       )}
-    </div>,
-    document.body,
+    </>
   )
 }
