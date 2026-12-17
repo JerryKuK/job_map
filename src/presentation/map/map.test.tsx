@@ -1,6 +1,6 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeJob, northOfDefaultLocation } from '../../test/job-fixtures'
 import { givenMockJobs } from '../../test/mock-api'
 import { renderApp } from '../../test/render-app'
@@ -25,6 +25,33 @@ describe('地圖與標記', () => {
     expect((await findMarkers()).map((marker) => marker.textContent)).toEqual([
       '標記 前端工程師（正職）',
     ])
+  })
+
+  it('搜尋範圍改變時，搜尋範圍圓與標記跟著更新', async () => {
+    givenMockJobs([
+      makeJob({ id: 'near', title: '近的職缺', location: northOfDefaultLocation(3) }),
+      makeJob({ id: 'mid', title: '十公里的職缺', location: northOfDefaultLocation(10) }),
+    ])
+    renderApp()
+    expect((await findMarkers()).map((marker) => marker.textContent)).toEqual([
+      '標記 近的職缺（正職）',
+    ])
+
+    fireEvent.change(screen.getByRole('slider', { name: '搜尋範圍' }), {
+      target: { value: '12' },
+    })
+
+    const map = screen.getByRole('region', { name: '假地圖' })
+    expect(
+      within(map).getByText('搜尋範圍圓 圓心 25.0478,121.5170 半徑 12 公里'),
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('list', { name: '地圖標記' }))
+          .getAllByRole('button')
+          .map((marker) => marker.textContent),
+      ).toEqual(['標記 近的職缺（正職）', '標記 十公里的職缺（正職）']),
+    )
   })
 
   it('正職、打工、兩者皆是以三種顏色的標記區分，顏色與圖例一致', async () => {
@@ -78,16 +105,16 @@ describe('地圖與清單連動', () => {
       makeJob({ id: 'b', title: '咖啡師', location: northOfDefaultLocation(2) }),
     ])
 
-  // jsdom 沒有實作 scrollIntoView，改以記錄被捲到的元素來觀察
+  // jsdom 不會真的捲動，改以記錄被捲到的元素來觀察
   let scrolled: Element[] = []
   beforeEach(() => {
     scrolled = []
-    Element.prototype.scrollIntoView = function (this: Element) {
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
       scrolled.push(this)
-    }
+    })
   })
   afterEach(() => {
-    delete (Element.prototype as Partial<Element>).scrollIntoView
+    vi.restoreAllMocks()
   })
 
   it('點地圖標記時，清單捲到該筆並標示', async () => {
@@ -116,5 +143,25 @@ describe('地圖與清單連動', () => {
     await user.click(await screen.findByRole('button', { name: '前端工程師' }))
 
     expect(within(map).getByText('地圖移到 前端工程師')).toBeInTheDocument()
+  })
+
+  it('從詳情刪除職缺後，該標記從地圖消失', async () => {
+    twoJobs()
+    renderApp()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: '前端工程師' }))
+    const detail = await screen.findByRole('dialog')
+    await user.click(within(detail).getByRole('button', { name: '刪除' }))
+    const confirm = screen.getByRole('alertdialog', { name: '確定要刪除這筆職缺？' })
+    await user.click(within(confirm).getByRole('button', { name: '確定刪除' }))
+
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('list', { name: '地圖標記', hidden: true }))
+          .getAllByRole('button', { hidden: true })
+          .map((marker) => marker.textContent),
+      ).toEqual(['標記 咖啡師（正職）']),
+    )
   })
 })

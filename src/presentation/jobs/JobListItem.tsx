@@ -1,21 +1,21 @@
 import { useEffect, useRef } from 'react'
 import type { JobWithDistance } from '../../domain/job-search'
-import { EMPLOYMENT_TYPE_LABELS, formatDistance, formatSalaryRange } from './format'
-
-const BADGE_STYLES = {
-  fullTime: 'bg-blue-100 text-blue-800',
-  partTime: 'bg-amber-100 text-amber-800',
-} as const
+import {
+  EMPLOYMENT_TYPE_BADGE_STYLES as BADGE_STYLES,
+  EMPLOYMENT_TYPE_LABELS,
+  formatDistance,
+  formatSalaryRange,
+} from './format'
 
 interface JobListItemProps {
   readonly item: JobWithDistance
-  /** 被選取時捲到可見處並以外框標示 */
+  /** 點這一筆時開啟詳情 */
+  readonly onOpenDetail: () => void
+  /** 與地圖共用的選取狀態：被選取時捲到可見處並以外框標示（例如點了地圖標記） */
   readonly selected?: boolean
-  /** 點這一筆（職稱按鈕或卡片任一處）時呼叫；用來讓地圖移到該標記 */
-  readonly onSelect?: (jobId: string) => void
 }
 
-export function JobListItem({ item, selected = false, onSelect }: JobListItemProps) {
+export function JobListItem({ item, onOpenDetail, selected = false }: JobListItemProps) {
   const { job, distanceKm } = item
   const ref = useRef<HTMLLIElement>(null)
 
@@ -27,16 +27,21 @@ export function JobListItem({ item, selected = false, onSelect }: JobListItemPro
     <li
       ref={ref}
       aria-current={selected ? 'true' : undefined}
-      // 卡片任一處可點；鍵盤則透過職稱按鈕觸發（click 事件會冒泡到這裡）
-      onClick={() => onSelect?.(job.id)}
-      className={`scroll-my-2 cursor-pointer rounded-lg border bg-white p-4 shadow-sm ${
-        selected ? 'border-blue-500 ring-2 ring-blue-500' : 'border-slate-200'
+      className={`relative scroll-my-2 rounded-lg border bg-white p-4 shadow-sm ${
+        selected
+          ? 'border-blue-500 ring-2 ring-blue-500'
+          : 'border-slate-200 hover:border-slate-300'
       }`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="truncate text-base font-semibold text-slate-900">
-            <button type="button" className="text-left hover:underline">
+            {/* 按鈕以 after 偽元素撐滿整張卡片，點卡片任何地方都會開啟詳情 */}
+            <button
+              type="button"
+              onClick={onOpenDetail}
+              className="text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-emerald-500"
+            >
               {job.title}
             </button>
           </h2>

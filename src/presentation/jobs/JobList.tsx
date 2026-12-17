@@ -1,4 +1,7 @@
+import { useState } from 'react'
 import type { JobSearchQuery } from '../../application/job-search-query'
+import type { Job } from '../../domain/job'
+import { JobDetailDialog } from './JobDetailDialog'
 import { JobListItem } from './JobListItem'
 import { useJobSearch } from './use-job-search'
 
@@ -24,14 +27,16 @@ function EmptyState() {
 
 interface JobListProps {
   readonly query: JobSearchQuery
-  /** 與地圖共用的選取狀態：被選取的一筆會捲到可見處並標示 */
+  /** 與地圖共用的選取狀態（由 App 持有）：被選取的一筆會捲到可見處並標示 */
   readonly selectedJobId?: string | null
+  /** 點清單某一筆時呼叫（同時開啟詳情），讓地圖移到該標記 */
   readonly onSelectJob?: (jobId: string) => void
 }
 
 /** 依查詢條件顯示職缺清單（載入中、查無職缺、清單三種狀態） */
 export function JobList({ query, selectedJobId = null, onSelectJob }: JobListProps) {
   const { data, isPending, isError } = useJobSearch(query)
+  const [detailJob, setDetailJob] = useState<Job | null>(null)
 
   if (isPending) return <LoadingState />
   // 失敗的分類與重試畫面由工單 13 處理，這裡先給最基本的提示
@@ -39,15 +44,21 @@ export function JobList({ query, selectedJobId = null, onSelectJob }: JobListPro
   if (data.jobs.length === 0) return <EmptyState />
 
   return (
-    <ul aria-label="職缺清單" className="space-y-3">
-      {data.jobs.map((item) => (
-        <JobListItem
-          key={item.job.id}
-          item={item}
-          selected={item.job.id === selectedJobId}
-          onSelect={onSelectJob}
-        />
-      ))}
-    </ul>
+    <>
+      <ul aria-label="職缺清單" className="space-y-3">
+        {data.jobs.map((item) => (
+          <JobListItem
+            key={item.job.id}
+            item={item}
+            selected={item.job.id === selectedJobId}
+            onOpenDetail={() => {
+              setDetailJob(item.job)
+              onSelectJob?.(item.job.id)
+            }}
+          />
+        ))}
+      </ul>
+      {detailJob && <JobDetailDialog job={detailJob} onClose={() => setDetailJob(null)} />}
+    </>
   )
 }

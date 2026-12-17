@@ -16,6 +16,9 @@ interface JobOverrides {
   readonly employmentTypes?: readonly EmploymentType[]
   readonly title?: string
   readonly companyName?: string
+  readonly address?: string
+  readonly description?: string
+  readonly postedAt?: string
 }
 
 export function makeJob({
@@ -24,6 +27,7 @@ export function makeJob({
   employmentTypes = ['fullTime'],
   title,
   companyName,
+  ...details
 }: JobOverrides): Job {
   return {
     id,
@@ -38,5 +42,6 @@ export function makeJob({
     location,
     description: '測試用職缺',
     postedAt: '2026-12-01T01:00:00.000Z',
+    ...details,
   }
 }

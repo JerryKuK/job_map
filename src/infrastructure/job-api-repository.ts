@@ -1,8 +1,25 @@
 // 以 Axios 呼叫職缺 API、以 Zod 驗證回應的 JobRepository 實作
-import type { AxiosInstance } from 'axios'
-import { MalformedResponseError } from '../application/errors'
+import { isAxiosError, type AxiosInstance } from 'axios'
+import type * as z from 'zod'
+import { JobNotFoundError, MalformedResponseError } from '../application/errors'
 import type { JobRepository } from '../application/job-repository'
-import { jobSearchResponseSchema } from './job-api-schema'
+import { jobSchema, jobSearchResponseSchema } from './job-api-schema'
+
+function parseResponse<T>(schema: z.ZodType<T>, data: unknown): T {
+  const parsed = schema.safeParse(data)
+  if (!parsed.success) {
+    throw new MalformedResponseError({ cause: parsed.error })
+  }
+  return parsed.data
+}
+
+/** 404 轉成 JobNotFoundError，其餘錯誤原樣拋出 */
+function rethrowNotFound(error: unknown): never {
+  if (isAxiosError(error) && error.response?.status === 404) {
+    throw new JobNotFoundError({ cause: error })
+  }
+  throw error
+}
 
 export function createApiJobRepository(http: AxiosInstance): JobRepository {
   return {
@@ -16,11 +33,18 @@ export function createApiJobRepository(http: AxiosInstance): JobRepository {
         },
         signal: options?.signal,
       })
-      const parsed = jobSearchResponseSchema.safeParse(response.data)
-      if (!parsed.success) {
-        throw new MalformedResponseError({ cause: parsed.error })
-      }
-      return parsed.data
+      return parseResponse(jobSearchResponseSchema, response.data)
+    },
+
+    async getById(id, options) {
+      const response = await http
+        .get<unknown>(`/jobs/${encodeURIComponent(id)}`, { signal: options?.signal })
+        .catch(rethrowNotFound)
+      return parseResponse(jobSchema, response.data)
+    },
+
+    async delete(id) {
+      await http.delete(`/jobs/${encodeURIComponent(id)}`).catch(rethrowNotFound)
     },
   }
 }

@@ -5,6 +5,7 @@ import './index.css'
 import { createGoogleMapView } from './infrastructure/google-maps/google-map-view'
 import { createHttpClient } from './infrastructure/http-client'
 import { createApiJobRepository } from './infrastructure/job-api-repository'
+import { createLocalStorageSearchPreferencesStore } from './infrastructure/search-preferences-storage'
 import { App } from './presentation/App'
 import { createQueryClient } from './presentation/query-client'
 
@@ -20,6 +21,7 @@ if (!rootElement) {
 
 const queryClient = createQueryClient()
 const jobRepository = createApiJobRepository(createHttpClient())
+const searchPreferencesStore = createLocalStorageSearchPreferencesStore()
 // 金鑰與 Map ID 來自不進版控的 .env.local；未設定 Map ID 時使用示範 Map ID
 const browserServices = {
   MapView: createGoogleMapView({
@@ -33,6 +35,7 @@ createRoot(rootElement).render(
     <App
       queryClient={queryClient}
       jobRepository={jobRepository}
+      searchPreferencesStore={searchPreferencesStore}
       browserServices={browserServices}
     />
   </StrictMode>,

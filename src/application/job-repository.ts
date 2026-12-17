@@ -1,4 +1,5 @@
 // 職缺資料存取的介面；實作在 infrastructure，presentation 只依賴這個介面
+import type { Job } from '../domain/job'
 import type { JobSearchResult } from '../domain/job-search'
 import type { JobSearchQuery } from './job-search-query'
 
@@ -10,4 +11,8 @@ export interface RequestOptions {
 export interface JobRepository {
   /** 查詢搜尋範圍內符合僱用類型篩選的職缺，依距離排序並附上各分頁筆數 */
   search(query: JobSearchQuery, options?: RequestOptions): Promise<JobSearchResult>
+  /** 取得單筆職缺；不存在時拋出 JobNotFoundError */
+  getById(id: string, options?: RequestOptions): Promise<Job>
+  /** 刪除職缺；不存在時拋出 JobNotFoundError */
+  delete(id: string): Promise<void>
 }
