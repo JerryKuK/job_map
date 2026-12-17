@@ -4,8 +4,7 @@ import { JobNotFoundError } from '../../application/errors'
 import type { Job } from '../../domain/job'
 import { failureMessage } from '../errors/failure-message'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
-import { useEscapeKey } from '../shared/use-escape-key'
-import { useFocusTrap } from '../shared/use-focus-trap'
+import { useModalLayer } from '../shared/use-modal-layer'
 import { EditJobDialog } from './EditJobDialog'
 import { formatPostedAt } from './format'
 import { EmploymentTypeBadges, SalaryLines } from './JobEmploymentDetails'
@@ -83,9 +82,8 @@ export function JobDetailDialog({
   const [isEditing, setIsEditing] = useState(false)
 
   const dialogRef = useRef<HTMLDivElement>(null)
-  // 按 Esc 關閉、焦點鎖在詳情內；確認框或編輯表單開著時交給它們處理
-  useEscapeKey(onClose, !isConfirmingDelete && !isEditing)
-  useFocusTrap(dialogRef, !isConfirmingDelete && !isEditing)
+  // 按 Esc 關閉、焦點鎖在詳情內；確認框或編輯表單開在上面時，按鍵自動交給它們
+  useModalLayer({ containerRef: dialogRef, onEscape: onClose })
 
   function handleConfirmDelete() {
     setIsConfirmingDelete(false)

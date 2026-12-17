@@ -4,7 +4,7 @@ import { EMPLOYMENT_TYPES, SALARY_KIND_OF, type JobDraft, type SalaryKind } from
 import { AddressSearchBox } from '../address/AddressSearchBox'
 import { useBrowserServices } from '../browser-services'
 import { EMPLOYMENT_TYPE_LABELS, SALARY_KIND_LABELS } from '../employment-type-display'
-import { useFocusTrap } from '../shared/use-focus-trap'
+import { useModalLayer } from '../shared/use-modal-layer'
 import {
   EMPTY_JOB_FORM_VALUES,
   jobFormValuesFrom,
@@ -74,8 +74,8 @@ export function JobFormDialog({
   const errorId = (field: JobFormField) => `${id}-field-${field}-error`
   const text = MODE_TEXT[mode]
   const dialogRef = useRef<HTMLDivElement>(null)
-  // 刻意不接 Esc 關閉：避免誤觸丟掉已輸入的內容，只能按「取消」離開
-  useFocusTrap(dialogRef)
+  // 刻意不給 onEscape：按 Esc 不關閉，避免誤觸丟掉已輸入的內容，只能按「關閉」或「取消」離開
+  useModalLayer({ containerRef: dialogRef })
 
   const [values, setValues] = useState<JobFormValues>(() =>
     initialJob ? jobFormValuesFrom(initialJob) : EMPTY_JOB_FORM_VALUES,

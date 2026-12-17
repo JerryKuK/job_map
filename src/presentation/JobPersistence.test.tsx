@@ -81,6 +81,20 @@ describe('重設資料', () => {
     ])
   }
 
+  it('確認框開著時按 Esc 只關確認框，測試面板仍開著；再按一次才關面板', async () => {
+    givenOnlyUserJobs()
+    renderApp()
+    await listedTitles()
+
+    const { user } = await startReset()
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '測試面板' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: '測試面板' })).not.toBeInTheDocument()
+  })
+
   it('確認框說明重設無法復原，取消時職缺不變', async () => {
     givenOnlyUserJobs()
     renderApp()

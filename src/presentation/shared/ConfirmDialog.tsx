@@ -1,7 +1,6 @@
 import { useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { useEscapeKey } from './use-escape-key'
-import { useFocusTrap } from './use-focus-trap'
+import { useModalLayer } from './use-modal-layer'
 
 interface ConfirmDialogProps {
   readonly title: string
@@ -25,8 +24,7 @@ export function ConfirmDialog({
   const titleId = useId()
   const messageId = useId()
   const dialogRef = useRef<HTMLDivElement>(null)
-  useEscapeKey(onCancel)
-  useFocusTrap(dialogRef)
+  useModalLayer({ containerRef: dialogRef, onEscape: onCancel })
 
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 p-4">

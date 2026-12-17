@@ -4,23 +4,13 @@ import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { TestPanelSection } from './TestPanelSection'
 import { useResetJobs } from './use-reset-jobs'
 
-interface ResetDataSectionProps {
-  /** 確認框開關時通知面板，讓面板在確認框開著時不處理 Esc */
-  readonly onConfirmingChange: (isConfirming: boolean) => void
-}
-
 /** 測試面板的「重設資料」：只還原職缺，搜尋範圍與分頁等設定保持不變 */
-export function ResetDataSection({ onConfirmingChange }: ResetDataSectionProps) {
+export function ResetDataSection() {
   const resetJobs = useResetJobs()
   const [isConfirming, setIsConfirming] = useState(false)
 
-  function changeConfirming(next: boolean) {
-    setIsConfirming(next)
-    onConfirmingChange(next)
-  }
-
   function handleConfirm() {
-    changeConfirming(false)
+    setIsConfirming(false)
     resetJobs.mutate()
   }
 
@@ -30,7 +20,7 @@ export function ResetDataSection({ onConfirmingChange }: ResetDataSectionProps) 
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={() => changeConfirming(true)}
+          onClick={() => setIsConfirming(true)}
           disabled={resetJobs.isPending}
           className="rounded-md border border-red-200 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
         >
@@ -54,7 +44,7 @@ export function ResetDataSection({ onConfirmingChange }: ResetDataSectionProps) 
           message="所有職缺將還原成初始的 100 筆，新增、編輯、刪除的結果都會消失，此操作無法復原。"
           confirmLabel="確定重設"
           onConfirm={handleConfirm}
-          onCancel={() => changeConfirming(false)}
+          onCancel={() => setIsConfirming(false)}
         />
       )}
     </TestPanelSection>

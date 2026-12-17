@@ -121,6 +121,43 @@ describe('職缺詳情', () => {
   })
 })
 
+describe('按 Esc', () => {
+  it('詳情開著時按 Esc 關閉詳情', async () => {
+    givenMockJobs([storeManager])
+    renderApp()
+
+    const { user } = await openDetail('門市店長')
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('刪除確認框開著時按 Esc 只關確認框，詳情仍開著；再按一次才關詳情', async () => {
+    givenMockJobs([storeManager])
+    renderApp()
+
+    const { user, detail } = await openDetail('門市店長')
+    await user.click(within(detail).getByRole('button', { name: '刪除' }))
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '門市店長' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('在詳情中開啟編輯表單後按 Esc，表單不關閉（避免誤觸丟掉輸入）', async () => {
+    givenMockJobs([storeManager])
+    renderApp()
+
+    const { user, detail } = await openDetail('門市店長')
+    await user.click(within(detail).getByRole('button', { name: '編輯' }))
+    await user.keyboard('{Escape}')
+
+    expect(screen.getByRole('dialog', { name: '編輯職缺' })).toBeInTheDocument()
+  })
+})
+
 describe('刪除職缺', () => {
   const barista = makeJob({ id: 'c', title: '咖啡師', location: northOfDefaultLocation(2) })
 

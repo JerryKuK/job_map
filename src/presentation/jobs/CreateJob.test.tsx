@@ -42,6 +42,18 @@ async function fillValidPartTimeJob(user: UserEvent, form: HTMLElement) {
 }
 
 describe('新增職缺', () => {
+  it('按 Esc 不會關閉表單（避免誤觸丟掉輸入）', async () => {
+    const user = userEvent.setup()
+    renderApp()
+
+    const form = await openCreateForm(user)
+    await user.type(within(form).getByRole('textbox', { name: '職稱' }), '咖啡師')
+    await user.keyboard('{Escape}')
+
+    expect(screen.getByRole('dialog', { name: '新增職缺' })).toBeInTheDocument()
+    expect(within(form).getByRole('textbox', { name: '職稱' })).toHaveValue('咖啡師')
+  })
+
   it('焦點鎖在表單內：Tab 與 Shift+Tab 不會移到背景', async () => {
     const user = userEvent.setup()
     givenMockJobs([])
