@@ -50,6 +50,8 @@ export function createGoogleAddressSearch({
   let predictions = new Map<string, google.maps.places.PlacePrediction>()
 
   return {
+    availability: key ? 'available' : 'missingApiKey',
+
     async suggest(input: string): Promise<readonly AddressSuggestion[]> {
       if (!loadPlaces) throw new Error('尚未設定 Google Maps 金鑰')
       const places = await loadPlaces()

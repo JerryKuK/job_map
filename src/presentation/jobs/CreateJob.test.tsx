@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { TAIPEI_STATION_ADDRESS } from '../../test/fake-address-search'
+import { missingApiKeyAddressSearch, TAIPEI_STATION_ADDRESS } from '../../test/fake-address-search'
 import { dragFakePinTo } from '../../test/fake-map-actions'
 import { expectFocusTrappedIn } from '../../test/focus'
 import { makeJob, northOfDefaultLocation } from '../../test/job-fixtures'
@@ -384,6 +384,22 @@ describe('新增後不符合目前分頁', () => {
 
     expect(await screen.findByText('已新增，但不在目前搜尋範圍內')).toBeInTheDocument()
     expect(screen.queryByText('已新增，但不符合目前分頁')).not.toBeInTheDocument()
+  })
+})
+
+describe('未設定 Google Maps 金鑰', () => {
+  it('表單的地址欄停用並說明無法新增或更改職缺地點的原因', async () => {
+    const user = userEvent.setup()
+    givenMockJobs([])
+    renderApp({ addressSearch: missingApiKeyAddressSearch() })
+
+    const form = await openCreateForm(user)
+    const address = within(form).getByRole('combobox', { name: '地址' })
+
+    expect(address).toBeDisabled()
+    expect(address).toHaveAccessibleDescription(
+      '未設定 Google Maps 金鑰，無法搜尋地址，因此無法新增或更改職缺地點。',
+    )
   })
 })
 

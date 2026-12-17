@@ -1,7 +1,11 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { fakeAddressSearch, TAIPEI_101_ADDRESS } from '../test/fake-address-search'
+import {
+  fakeAddressSearch,
+  missingApiKeyAddressSearch,
+  TAIPEI_101_ADDRESS,
+} from '../test/fake-address-search'
 import { failed, fakeGeolocation, located } from '../test/fake-geolocation'
 import { dragFakeMapTo } from '../test/fake-map-actions'
 import { makeJob, northOf, northOfDefaultLocation, TAIPEI_101 } from '../test/job-fixtures'
@@ -153,6 +157,14 @@ describe('地址搜尋', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('無法取得地址建議')
     expect(within(fakeMap()).getByText('地圖中心 25.0478,121.5170')).toBeInTheDocument()
+    expect(await listedTitles()).toEqual(['台北車站旁的職缺'])
+  })
+
+  it('未設定 Google Maps 金鑰時，地址搜尋框停用並說明原因（與取得建議失敗的訊息不同）', async () => {
+    await startAtTaipeiStation({ addressSearch: missingApiKeyAddressSearch() })
+
+    expect(addressBox()).toBeDisabled()
+    expect(addressBox()).toHaveAccessibleDescription('未設定 Google Maps 金鑰，無法搜尋地址。')
     expect(await listedTitles()).toEqual(['台北車站旁的職缺'])
   })
 

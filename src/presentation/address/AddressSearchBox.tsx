@@ -8,6 +8,7 @@ const SUGGEST_DEBOUNCE_MS = 250
 const SUGGEST_ERROR =
   '無法取得地址建議。請檢查網路連線；若持續發生，請確認 Google Maps 金鑰已啟用 Places API (New)。'
 const RESOLVE_ERROR = '無法取得這個地址的位置，請再試一次或改選其他建議。'
+const MISSING_API_KEY = '未設定 Google Maps 金鑰，無法搜尋地址。'
 
 export interface AddressSearchBoxProps {
   /** 欄位名稱，也是輸入框的無障礙名稱 */
@@ -24,6 +25,8 @@ export interface AddressSearchBoxProps {
   /** 表單驗證失敗時標示為錯誤，並以 describedBy 指向錯誤訊息 */
   readonly invalid?: boolean
   readonly describedBy?: string
+  /** 未設定 Google Maps 金鑰而無法使用時的說明；表單用來補充「無法新增或更改職缺地點」 */
+  readonly missingApiKeyMessage?: string
 }
 
 /**
@@ -39,12 +42,15 @@ export function AddressSearchBox({
   hideLabel = false,
   invalid = false,
   describedBy,
+  missingApiKeyMessage = MISSING_API_KEY,
 }: AddressSearchBoxProps) {
   const { addressSearch } = useBrowserServices()
   const id = useId()
   const inputId = `${id}-input`
   const listboxId = `${id}-listbox`
   const errorId = `${id}-error`
+  const unavailableId = `${id}-unavailable`
+  const unavailable = addressSearch.availability === 'missingApiKey'
 
   const [text, setText] = useState(defaultValue)
   // 要查詢建議的文字；只在使用者輸入時設定，選取建議後填回的地址不會再觸發查詢
@@ -133,7 +139,13 @@ export function AddressSearchBox({
 
   const showList = open && query.trim() !== ''
   const optionId = (index: number) => `${id}-option-${index}`
-  const describedByIds = [describedBy, error ? errorId : undefined].filter(Boolean).join(' ')
+  const describedByIds = [
+    describedBy,
+    unavailable ? unavailableId : undefined,
+    error ? errorId : undefined,
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   return (
     <div className="relative w-full">
@@ -154,11 +166,13 @@ export function AddressSearchBox({
         aria-busy={resolving}
         value={text}
         placeholder={placeholder}
+        // 沒有金鑰時一定搜不到，直接停用並在下方說明原因
+        disabled={unavailable}
         onChange={(event) => changeText(event.target.value)}
         onKeyDown={handleKeyDown}
         onFocus={() => suggestions.length > 0 && setOpen(true)}
         onBlur={() => setOpen(false)}
-        className={`w-full rounded-lg border bg-white px-3 py-2 text-sm shadow-md outline-none focus:ring-2 ${
+        className={`w-full rounded-lg border bg-white px-3 py-2 text-sm shadow-md outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-slate-100 ${
           invalid
             ? 'border-red-400 focus:ring-red-200'
             : 'border-slate-200 focus:border-emerald-500 focus:ring-emerald-200'
@@ -192,6 +206,14 @@ export function AddressSearchBox({
             </li>
           ))}
         </ul>
+      )}
+      {unavailable && (
+        <p
+          id={unavailableId}
+          className="mt-1 rounded-md bg-white/95 px-2 py-1 text-xs text-amber-800 shadow"
+        >
+          {missingApiKeyMessage}
+        </p>
       )}
       {error && (
         <p

@@ -28,6 +28,7 @@ export function fakeAddressSearch(
 ): AddressSearchService {
   const normalize = (text: string) => text.replace(/\s/g, '')
   return {
+    availability: 'available',
     suggest: async (input) => {
       if (suggestFails) throw new Error('假的地址建議失敗')
       return addresses
@@ -40,6 +41,15 @@ export function fakeAddressSearch(
       if (!entry) throw new Error(`沒有這個建議：${suggestion.id}`)
       return { address: entry.address, location: entry.location }
     },
+  }
+}
+
+/** 未設定 Google Maps 金鑰時的地址搜尋：無法使用，呼叫一律失敗 */
+export function missingApiKeyAddressSearch(): AddressSearchService {
+  return {
+    availability: 'missingApiKey',
+    suggest: () => Promise.reject(new Error('尚未設定 Google Maps 金鑰')),
+    resolve: () => Promise.reject(new Error('尚未設定 Google Maps 金鑰')),
   }
 }
 

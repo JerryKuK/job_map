@@ -18,6 +18,11 @@ export interface ResolvedAddress {
  * 由呼叫端顯示錯誤。
  */
 export interface AddressSearchService {
+  /**
+   * 是否可以使用。完全沒有設定 Google Maps 金鑰時為 missingApiKey：搜尋框直接停用並說明原因，
+   * 與「有金鑰但 Places API 失敗」（呼叫時才知道）區分開。
+   */
+  readonly availability: 'available' | 'missingApiKey'
   /** 依輸入文字取得地址建議 */
   suggest(input: string): Promise<readonly AddressSuggestion[]>
   /** 取得選取建議的格式化地址與座標 */

@@ -212,6 +212,7 @@ export function JobFormDialog({
                 onTextChange={() => update({ address: '', location: null })}
                 invalid={Boolean(errors.address)}
                 describedBy={errors.address ? errorId('address') : undefined}
+                missingApiKeyMessage="未設定 Google Maps 金鑰，無法搜尋地址，因此無法新增或更改職缺地點。"
               />
               <FieldError id={errorId('address')} message={errors.address} />
               {values.location && (
