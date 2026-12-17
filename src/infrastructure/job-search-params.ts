@@ -1,5 +1,6 @@
 // GET /api/jobs 的查詢參數合約：前端送出與模擬 API 解讀用同一份定義，兩邊不會各寫各的
 import type { JobSearchQuery } from '../application/job-search-query'
+import { isValidCoordinates } from '../domain/coordinates'
 import { isEmploymentFilter } from '../domain/job-search'
 import { isValidSearchRadius } from '../domain/search-radius'
 
@@ -26,8 +27,7 @@ export function parseJobSearchParams(params: URLSearchParams): JobSearchQuery | 
   const radiusKm = numberParam(params, 'radiusKm')
   const employmentFilter = params.get('employmentFilter')
   const isValid =
-    Math.abs(lat) <= 90 &&
-    Math.abs(lng) <= 180 &&
+    isValidCoordinates({ lat, lng }) &&
     isValidSearchRadius(radiusKm) &&
     isEmploymentFilter(employmentFilter)
   return isValid ? { center: { lat, lng }, radiusKm, employmentFilter } : null

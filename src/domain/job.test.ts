@@ -104,6 +104,15 @@ describe('職缺內容的規則', () => {
     ])
   })
 
+  it('位置超出座標範圍（緯度 ±90、經度 ±180）時違規', () => {
+    expect(jobDraftViolations({ ...valid, location: { lat: 90.1, lng: 121.517 } })).toEqual([
+      { field: 'location', rule: 'outOfRange' },
+    ])
+    expect(jobDraftViolations({ ...valid, location: { lat: 25.0478, lng: -180.1 } })).toEqual([
+      { field: 'location', rule: 'outOfRange' },
+    ])
+  })
+
   it('僱用類型與薪資的違規一併列出', () => {
     expect(jobDraftViolations({ ...valid, title: '', employmentTypes: ['fullTime'] })).toEqual([
       { field: 'title', rule: 'required' },

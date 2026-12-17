@@ -158,6 +158,23 @@ describe('經由模擬 API 新增職缺', () => {
     expect(mockApiJobs()).toEqual([])
   })
 
+  it.each([
+    ['緯度超過 90', { lat: 90.1, lng: 121.5 }],
+    ['緯度低於 -90', { lat: -90.1, lng: 121.5 }],
+    ['經度超過 180', { lat: 25, lng: 180.1 }],
+    ['經度低於 -180', { lat: 25, lng: -180.1 }],
+  ])('位置的%s時，模擬 API 拒絕新增', async (_label, location) => {
+    await expect(repository.create({ ...draft, location })).rejects.toMatchObject({
+      cause: { response: { status: 400 } },
+    })
+    expect(mockApiJobs()).toEqual([])
+  })
+
+  it('位置剛好在座標範圍的邊界時，模擬 API 接受新增', async () => {
+    const location = { lat: -90, lng: 180 }
+    await expect(repository.create({ ...draft, location })).resolves.toMatchObject({ location })
+  })
+
   it('僱用類型與薪資不符規則時，模擬 API 拒絕新增', async () => {
     await expect(
       repository.create({ ...draft, employmentTypes: ['fullTime'] }),
@@ -248,6 +265,13 @@ describe('經由模擬 API 更新職缺', () => {
   it('僱用類型與薪資不符規則時，模擬 API 拒絕更新且原資料不變', async () => {
     await expect(
       repository.update('job-1', { ...draft, employmentTypes: ['partTime'] }),
+    ).rejects.toMatchObject({ cause: { response: { status: 400 } } })
+    expect(mockApiJob('job-1')).toEqual(original)
+  })
+
+  it('位置超出座標範圍時，模擬 API 拒絕更新且原資料不變', async () => {
+    await expect(
+      repository.update('job-1', { ...draft, location: { lat: 9999, lng: 121.5 } }),
     ).rejects.toMatchObject({ cause: { response: { status: 400 } } })
     expect(mockApiJob('job-1')).toEqual(original)
   })

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { givenStoredJobs, givenStoredSearchPreferences } from '../test/browser-storage'
 import { makeJob, northOfDefaultLocation } from '../test/job-fixtures'
-import { givenMockJobs, givenWriteFailure } from '../test/mock-api'
+import { givenMockJobs, givenWriteFailure, mockApiJobs } from '../test/mock-api'
 import { renderApp } from '../test/render-app'
 
 /** 搜尋範圍 30 公里涵蓋全部初始資料（散布在台北車站 15 公里內），「全部」分頁筆數即為職缺總數 */
@@ -23,6 +23,21 @@ describe('職缺保存在瀏覽器中', () => {
     renderApp()
 
     expect(await listedTitles()).toEqual(['上次留下的職缺'])
+  })
+
+  it('保存的職缺中有一筆位置超出座標範圍時，整份資料照樣沿用，不會還原成初始資料', async () => {
+    // 座標範圍只在寫入時檢查（ADR 0001）：舊資料不符不可讓其他職缺一起消失
+    givenStoredJobs(
+      JSON.stringify([
+        makeJob({ id: 's1', title: '上次留下的職缺', location: northOfDefaultLocation(1) }),
+        makeJob({ id: 's2', title: '位置超出範圍的職缺', location: { lat: 95, lng: 121.517 } }),
+      ]),
+    )
+
+    renderApp()
+
+    expect(await listedTitles()).toEqual(['上次留下的職缺'])
+    expect(mockApiJobs().map((job) => job.id)).toEqual(['s1', 's2'])
   })
 
   it('刪除的職缺在重新整理後不會回來', async () => {

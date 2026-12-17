@@ -1,5 +1,5 @@
 // 職缺與其組成：僱用類型、薪資
-import type { Coordinates } from './coordinates'
+import { isValidCoordinates, type Coordinates } from './coordinates'
 
 /** 僱用類型：正職（月薪）或打工（時薪） */
 export type EmploymentType = 'fullTime' | 'partTime'
@@ -121,7 +121,9 @@ export interface JobTextViolation {
 }
 
 export type JobDraftViolation =
-  JobTextViolation | { readonly field: 'salary'; readonly rule: SalaryRuleViolation }
+  | JobTextViolation
+  | { readonly field: 'location'; readonly rule: 'outOfRange' }
+  | { readonly field: 'salary'; readonly rule: SalaryRuleViolation }
 
 /** 檢查文字欄位：去掉頭尾空白後不可為空、不可超過字數上限。全部符合時回傳空陣列。 */
 export function jobTextViolations(texts: Pick<JobDraft, JobTextField>): JobTextViolation[] {
@@ -136,11 +138,14 @@ export function jobTextViolations(texts: Pick<JobDraft, JobTextField>): JobTextV
 
 /**
  * 檢查刊登者填寫的職缺內容：文字欄位去掉頭尾空白後不可為空、不可超過字數上限，
- * 僱用類型與薪資的組合須符合規則。全部符合時回傳空陣列。
- * 只在寫入時檢查：讀回已保存的職缺不套用字數上限（見 ADR-0001）。
+ * 位置須在座標範圍內（緯度 ±90、經度 ±180），僱用類型與薪資的組合須符合規則。全部符合時回傳空陣列。
+ * 只在寫入時檢查：讀回已保存的職缺不套用這些規則（見 ADR-0001）。
  */
 export function jobDraftViolations(draft: JobDraft): JobDraftViolation[] {
   const violations: JobDraftViolation[] = jobTextViolations(draft)
+  if (!isValidCoordinates(draft.location)) {
+    violations.push({ field: 'location', rule: 'outOfRange' })
+  }
   for (const rule of salaryRuleViolations(draft.employmentTypes, draft.salary)) {
     violations.push({ field: 'salary', rule })
   }

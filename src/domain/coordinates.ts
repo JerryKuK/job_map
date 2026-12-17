@@ -6,6 +6,17 @@ export interface Coordinates {
   readonly lng: number
 }
 
+/** 緯度的絕對值上限（度） */
+const MAX_ABSOLUTE_LATITUDE = 90
+/** 經度的絕對值上限（度） */
+const MAX_ABSOLUTE_LONGITUDE = 180
+
+/** 座標是否在有效範圍內：緯度 ±90、經度 ±180（含邊界）；不是有限數字時無效 */
+export function isValidCoordinates({ lat, lng }: Coordinates): boolean {
+  // NaN 與任何數比較都是 false，所以不必另外檢查
+  return Math.abs(lat) <= MAX_ABSOLUTE_LATITUDE && Math.abs(lng) <= MAX_ABSOLUTE_LONGITUDE
+}
+
 /** 預設位置的名稱：無法取得我的位置時以台北車站代替 */
 export const DEFAULT_LOCATION_NAME = '台北車站'
 

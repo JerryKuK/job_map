@@ -2,6 +2,7 @@
 import * as z from 'zod'
 import { jobDraftViolations, salaryRuleViolations, type JobDraft } from '../domain/job'
 
+// 座標範圍（緯度 ±90、經度 ±180）由 domain 的規則在寫入時檢查，不放進讀回用的 jobSchema（見 ADR-0001）
 const coordinatesSchema = z.object({ lat: z.number(), lng: z.number() })
 
 // 正整數與最低不高於最高由 domain 的規則檢查
@@ -34,7 +35,7 @@ function checkSalaryRules(
 
 /**
  * 新增、更新職缺的請求內容（識別碼與刊登時間由 API 產生），須符合 domain 的職缺內容規則。
- * 必填與字數上限只在寫入時檢查，不放進 jobSchema：否則已保存的職缺只要有一筆超過上限，
+ * 必填、字數上限與座標範圍只在寫入時檢查，不放進 jobSchema：否則已保存的職缺只要有一筆不符，
  * 整份資料就會被判為格式不符而還原成初始職缺。
  */
 export const jobDraftSchema = z.object(jobDraftShape).superRefine((value, ctx) => {
