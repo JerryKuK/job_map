@@ -4,6 +4,36 @@
 
 本專案沒有真後端，所有 API 由 MSW 在瀏覽器裡模擬，職缺資料存在瀏覽器的 localStorage。
 
+## 安裝與啟動
+
+### 環境需求
+
+- Node.js 22.12 以上（版本記在 `.nvmrc`）
+- pnpm 11
+- Google Maps 瀏覽器金鑰，需在 Google Cloud 啟用 Maps JavaScript API、Places API (New) 與 Geocoding API。免費的地圖金鑰可從 [Google Maps Platform 的示範金鑰頁面](https://mapsplatform.google.com/intl/zh-TW_tw/maps-demo-key/?utm_experiment=13103295)申請
+- 要提交程式碼的話，另需在本機安裝 Gitleaks 與 TruffleHog（提交前會掃描機密，找不到工具就擋下提交）
+
+### 步驟
+
+```bash
+pnpm install
+cp .env.example .env.local   # 再填入金鑰
+pnpm dev
+```
+
+### 環境變數
+
+放在不進版控的 `.env.local`，範例見 `.env.example`。
+
+| 變數                       | 必填 | 說明                                                   |
+| -------------------------- | ---- | ------------------------------------------------------ |
+| `VITE_GOOGLE_MAPS_API_KEY` | 是   | Google Maps 瀏覽器金鑰；請在 Google Cloud 設定網址限制 |
+| `VITE_GOOGLE_MAPS_MAP_ID`  | 否   | 地圖標記需要的 Map ID；留空則使用 Google 的示範 Map ID |
+
+未啟用 Places API (New) 時，只有地址搜尋框會顯示錯誤，其餘功能照常。
+
+未啟用 Geocoding API 時，只有職缺表單拖動圖釘會顯示錯誤（圖釘彈回原位、地址不變），其餘功能照常。金鑰若有限制可用的 API，也要把 Geocoding API 加進去。
+
 ## 功能
 
 - 依搜尋中心與搜尋範圍（1 到 30 公里，預設 5 公里）列出職缺，依距離排序
@@ -46,34 +76,6 @@
 | ![手機版地圖](docs/screenshots/08-mobile-map.png) | ![手機版清單](docs/screenshots/09-mobile-list.png) |
 
 ## 使用方式
-
-### 環境需求
-
-- Node.js 22.12 以上（版本記在 `.nvmrc`）
-- pnpm 11
-- Google Maps 瀏覽器金鑰，需在 Google Cloud 啟用 Maps JavaScript API、Places API (New) 與 Geocoding API
-- 要提交程式碼的話，另需在本機安裝 Gitleaks 與 TruffleHog（提交前會掃描機密，找不到工具就擋下提交）
-
-### 安裝與啟動
-
-```bash
-pnpm install
-cp .env.example .env.local   # 再填入金鑰
-pnpm dev
-```
-
-### 環境變數
-
-放在不進版控的 `.env.local`，範例見 `.env.example`。
-
-| 變數                       | 必填 | 說明                                                   |
-| -------------------------- | ---- | ------------------------------------------------------ |
-| `VITE_GOOGLE_MAPS_API_KEY` | 是   | Google Maps 瀏覽器金鑰；請在 Google Cloud 設定網址限制 |
-| `VITE_GOOGLE_MAPS_MAP_ID`  | 否   | 地圖標記需要的 Map ID；留空則使用 Google 的示範 Map ID |
-
-未啟用 Places API (New) 時，只有地址搜尋框會顯示錯誤，其餘功能照常。
-
-未啟用 Geocoding API 時，只有職缺表單拖動圖釘會顯示錯誤（圖釘彈回原位、地址不變），其餘功能照常。金鑰若有限制可用的 API，也要把 Geocoding API 加進去。
 
 ### 指令
 
